@@ -191,6 +191,25 @@ function poSums(list){
   });
   return r;
 }
+/* Total spend in the currency each PO was written in: one amount per
+   currency, biggest first, each with its code so it is not mistaken. */
+function poSpendCurs(list){
+  var by={};
+  list.forEach(function(p){
+    if(p.total===null||isNaN(p.total))return;
+    var c=p.currency==="CNY"?"RMB":(p.currency||"USD");
+    by[c]=(by[c]||0)+p.total;
+  });
+  return Object.keys(by).map(function(c){return{cur:c,total:by[c],usd:poUsd(by[c],c)||0};})
+    .sort(function(a,b){return b.usd-a.usd;});
+}
+function poSpendHtml(list){
+  var cs=poSpendCurs(list);
+  if(!cs.length)return poUsdTxt(0)+" <span class='po-stat-cur'>USD</span>";
+  return cs.map(function(c){
+    return "<span class='po-stat-amt'>"+(PO_CUR_SYM[c.cur]||"")+Math.round(c.total).toLocaleString()+" <span class='po-stat-cur'>"+c.cur+"</span></span>";
+  }).join("");
+}
 function poUsdTxt(v){return typeof fxFormatUSD==="function"?fxFormatUSD(v):"$"+Math.round(v).toLocaleString();}
 /* Boxes that follow the year, office and search. The current year is
    compared with last year up to the same date; older years are complete, so
@@ -215,8 +234,7 @@ function poRenderStats(){
   un.forEach(function(p){unUsd+=poUsd(p.total,p.currency)||0;});
   var can=un.length||PO_FPAY;
   el.innerHTML=
-    "<div class='stat po-stat cb-stat-rev'><div class='stat-label'>"+(PO_FYEAR?"Spend in "+PO_FYEAR:"Total spend")+"</div><div class='stat-value'>"+poUsdTxt(s.spend)+"</div><div class='stat-sub'>"+vs(s.spend,prev&&prev.spend,all.length+" PO"+(all.length===1?"":"s"))+"</div></div>"+
-    "<div class='stat po-stat'><div class='stat-label'>"+(PO_SECTION===PO_AUTO?"Units":"Printers")+" ordered</div><div class='stat-value'>"+s.printers.toLocaleString()+"</div><div class='stat-sub'>"+vs(s.printers,prev&&prev.printers,nModels+(PO_SECTION===PO_AUTO?" item":" model")+(nModels===1?"":"s"))+"</div></div>"+
+    "<div class='stat po-stat cb-stat-rev'><div class='stat-label'>"+(PO_FYEAR?"Spend in "+PO_FYEAR:"Total spend")+"</div><div class='stat-value po-stat-amts'>"+poSpendHtml(all)+"</div><div class='stat-sub'>"+(poSpendCurs(all).some(function(c){return c.cur!=="USD";})?"&asymp; "+poUsdTxt(s.spend)+" USD in total &middot; ":"")+vs(s.spend,prev&&prev.spend,all.length+" PO"+(all.length===1?"":"s"))+"</div></div>"+
     (!PO_SHOW_PAY?"":"<div class='stat po-stat"+(can?" po-stat-btn":"")+(PO_FPAY?" on":"")+"'"+(can?" role='button' tabindex='0' aria-pressed='"+PO_FPAY+"' onclick='poToggleUnpaid()' onkeydown='if(event.key===\"Enter\"||event.key===\" \"){event.preventDefault();poToggleUnpaid();}'":"")+">"+
       "<div class='stat-label'>Unpaid</div><div class='stat-value'>"+(un.length?un.length+" PO"+(un.length===1?"":"s"):"None")+"</div>"+
       "<div class='stat-sub'>"+(PO_FPAY?"Showing only these &middot; <u>show all</u>":un.length?poUsdTxt(unUsd)+" of POs &middot; <u>show them</u>":"of those with an invoice recorded")+"</div></div>");
