@@ -1364,8 +1364,8 @@ function poSummaryHtml(list){
     var on=!many&&q&&pn&&q===pn.toLowerCase();
     var click=many?"poSumExp(this.getAttribute(\"data-k\"))":"poSumPick(\""+trkEsc(pn)+"\")";
     return "<button class='po-sum-row"+(open?" open":"")+(on?" on":"")+"' data-k='"+trkEsc(f.key)+"'"+(many?" aria-expanded='"+open+"'":"")+
-      " title='"+(many?"Show the "+f.vars.length+" variants":"Show the orders with "+trkEsc(pn||f.key))+"' onclick='"+click+"'>"+
-      "<span class='po-sum-name'>"+trkEsc(auto?one.name:f.key)+(many?" <span class='po-sum-tag'>"+f.vars.length+" variants "+(open?"&#9652;":"&#9662;")+"</span>":"")+"</span>"+
+      " title='"+(many?"Show the "+f.vars.length+" variants":(auto?trkEsc(one.name)+" - ":"")+"Show the orders with "+trkEsc(pn||f.key))+"' onclick='"+click+"'>"+
+      "<span class='po-sum-name'>"+trkEsc(auto?(pn||one.name):f.key)+(many?" <span class='po-sum-tag'>"+f.vars.length+" variants "+(open?"&#9652;":"&#9662;")+"</span>":"")+"</span>"+
       bar(f.units)+"<span class='po-sum-u'>"+f.units.toLocaleString()+"</span><span class='po-sum-s'>"+money(f)+"</span></button>"+
       (open?"<div class='po-sum-vars'>"+f.vars.map(vrow).join("")+"</div>":"");
   };
