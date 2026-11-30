@@ -980,7 +980,7 @@ function trkPanelHtml(p,act){
   var flag=trkFlag(p.country,16);
   var tl=entries.map(function(e){
     var atts=(e.attachments||[]).map(trkAttHtml).join("");
-    return "<div class='trk-pn-e'><div class='trk-pn-e-meta'><strong>"+trkFmtDate(e.date)+"</strong> <span class='trk-pn-type'>"+trkEsc(e.type)+"</span>"+trkAmtTag(e)+
+    return "<div class='trk-pn-e'><div class='trk-pn-e-meta'><strong>"+trkFmtDate(e.date)+"</strong> <span class='trk-pn-type trk-t-"+trkTypeSlug(e.type)+"'>"+trkEsc(e.type)+"</span>"+trkAmtTag(e)+
         "<a href='#' class='trk-tl-edit' title='Edit' aria-label='Edit entry' onclick='trkEditEntry(event,\""+e._id+"\")'>"+EDIT_ICO+"</a></div>"+
       (e.title?"<div class='trk-pn-e-title'>"+trkEsc(e.title)+"</div>":"")+
       (e.details?"<div class='trk-pn-e-det'>"+trkLines(e.details)+"</div>":"")+
@@ -1253,7 +1253,7 @@ function trkRenderDetail(){
   var tl=entries.map(function(e){
     var atts=(e.attachments||[]).map(trkAttHtml).join("");
     return "<div class='trk-tl-item trk-t-"+trkTypeSlug(e.type)+"'><div class='trk-tl-dot'></div><div class='trk-tl-body'>"+
-      "<div class='trk-tl-meta'><strong>"+trkFmtDate(e.date)+"</strong> <span class='trk-pn-type'>"+trkEsc(e.type)+"</span>"+trkAmtTag(e)+
+      "<div class='trk-tl-meta'><strong>"+trkFmtDate(e.date)+"</strong> <span class='trk-pn-type trk-t-"+trkTypeSlug(e.type)+"'>"+trkEsc(e.type)+"</span>"+trkAmtTag(e)+
         "<a href='#' class='trk-tl-edit' title='Edit' aria-label='Edit entry' onclick='trkEditEntry(event,\""+e._id+"\")'>"+EDIT_ICO+"</a></div>"+
       (e.title?"<div class='trk-tl-title'>"+trkEsc(e.title)+"</div>":"")+
       (e.details?"<div class='trk-tl-details'>"+trkLines(e.details)+"</div>":"")+

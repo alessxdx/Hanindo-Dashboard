@@ -3929,3 +3929,18 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .te-po-chk select{width:auto;padding:2px 6px;font-size:13px}
 .te-po-foot{margin-top:8px}
 @media (max-width:700px){.te-po-grid{grid-template-columns:1fr;gap:0}.te-po-k{margin-top:6px;font-size:12px}}
+/* timeline: the update type as a coloured label, one colour per type */
+.trk-pn-type[class*="trk-t-"]{display:inline-block;font-weight:600;font-size:12px;line-height:1.5;padding:0 8px;border-radius:999px;margin-left:4px}
+.trk-tl-simple .trk-pn-type[class*="trk-t-"]{font-size:12.5px}
+.trk-pn-type.trk-t-meeting{background:#fef7c3;color:#a15c07}
+:root[data-theme="dark"] .trk-pn-type.trk-t-meeting{background:#3a2f0b;color:#fde272}
+.trk-pn-type.trk-t-quotation{background:var(--badge-special-bg);color:var(--badge-special-fg)}
+.trk-pn-type.trk-t-po{background:var(--badge-order-bg);color:var(--badge-order-fg)}
+.trk-pn-type.trk-t-invoice{background:var(--badge-inv-bg);color:var(--badge-inv-fg)}
+.trk-pn-type.trk-t-payment{background:var(--badge-cash-bg);color:var(--badge-cash-fg)}
+.trk-pn-type.trk-t-email{background:var(--badge-qt-bg);color:var(--badge-qt-fg)}
+.trk-pn-type.trk-t-whatsapp{background:var(--badge-po-bg);color:var(--badge-po-fg)}
+.trk-pn-type.trk-t-site{background:var(--badge-ls-bg);color:var(--badge-ls-fg)}
+.trk-pn-type.trk-t-note{background:var(--badge-w-bg);color:var(--badge-w-fg)}
+.trk-pn-type.trk-t-call{background:var(--accent-soft);color:var(--accent-text)}
+.trk-pn-type.trk-t-delivery{background:var(--bg-accent-soft);color:var(--accent-text)}
