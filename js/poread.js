@@ -317,6 +317,9 @@ async function poReadPdf(file){
   if(T){
     res.total=T.v;res.totalLabel=T.label;res.totalGuess=!!T.guess;
     if(!res.currency)res.currency=T.cur;
+    /* a bare "$" is not always US dollars: when the document never says USD
+       but does say SGD (or S$), the dollars are Singapore dollars */
+    if(res.currency==="USD"&&!/\bUSD\b|US\$|US\s*Dollar/i.test(all)&&/\bSGD\b|S\$|Singapore\s*Dollar/i.test(all))res.currency="SGD";
     if(B&&Math.abs(B.v-T.v)>0.005&&B.v<T.v)res.beforeTax=B.v;
   }
   if(!res.currency){
