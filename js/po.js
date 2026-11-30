@@ -310,7 +310,7 @@ function renderPOs(){
     poMarkHits();
     return;
   }
-  content.innerHTML=tabs+toolbar+(fire?"":poGapHtml())+(fire?(PO_VIEW==="models"?poFireGroupsHtml(list):poTableHtml(list)):(PO_VIEW==="models"?poModelsHtml(list):poTableHtml(list)));
+  content.innerHTML=tabs+toolbar+(fire?"":poGapHtml())+(fire?(PO_VIEW==="models"?poFireGroupsHtml(list):poTableHtml(list)):(PO_VIEW==="models"?poModelsHtml(list):poSummaryHtml(list)+poTableHtml(list)));
   poMarkHits();
 }
 
@@ -1304,4 +1304,81 @@ function poBySupplier(lines){
     by[k].lines.push(l);
   });
   return out;
+}
+
+/* ===== Summary above the Orders list: units and spend per model =====
+   Follows the year, office and search. CUSTOM counts printers only (911/915
+   P/Ns); Automotive counts every item. A row shows that model's orders. */
+var PO_SUM_ALL=false,PO_SUM_OPEN=true;
+try{PO_SUM_OPEN=localStorage.getItem("cpd_po_sum")!=="0";}catch(e){}
+var PO_SUM_SHOW=8;
+function poSumToggle(){PO_SUM_OPEN=!PO_SUM_OPEN;try{localStorage.setItem("cpd_po_sum",PO_SUM_OPEN?"1":"0");}catch(e){}renderPOs();}
+function poSumMore(){PO_SUM_ALL=!PO_SUM_ALL;renderPOs();}
+function poSumPick(pn){
+  if(!pn)return;
+  PO_SEARCH=PO_SEARCH.trim().toLowerCase()===pn.toLowerCase()?"":pn;
+  PO_SEL="";renderPOs();
+}
+/* main printer of a model ("K80", "TK180"): its variants are one row that opens */
+var PO_SUM_EXP={};
+function poSumExp(k){PO_SUM_EXP[k]=!PO_SUM_EXP[k];renderPOs();}
+function poSumFamilies(gs,auto){
+  var fam={};
+  gs.forEach(function(g){
+    var k=auto?g.name:(poPrinterIn(g.desc+" "+g.name)||g.name);
+    var f=fam[k]=fam[k]||{key:k,units:0,spend:0,priced:0,vars:[]};
+    f.units+=g.units;f.spend+=g.spend;f.priced+=g.priced;f.vars.push(g);
+  });
+  return Object.keys(fam).map(function(k){
+    var f=fam[k];f.vars.sort(function(a,b){return b.units-a.units||poAz(a.name,b.name);});return f;
+  }).sort(function(a,b){return b.units-a.units||b.spend-a.spend||poAz(a.key,b.key);});
+}
+function poSummaryHtml(list){
+  if(!list.length)return "";
+  var auto=PO_SECTION===PO_AUTO;
+  var gs=poModelGroups(list).filter(function(g){return auto||g.printer;});
+  if(!gs.length)return "";
+  var fams=poSumFamilies(gs,auto);
+  var u=0,s=0,miss=0;
+  gs.forEach(function(g){u+=g.units;s+=g.spend;miss+=g.units-g.priced;});
+  var title=(auto?"Items":"Printers")+" bought "+(PO_FYEAR?"in "+PO_FYEAR:"in all years")+(PO_FOFFICE?" &middot; "+trkEsc(PO_FOFFICE):"");
+  var head="<button class='po-sum-head' aria-expanded='"+PO_SUM_OPEN+"' onclick='poSumToggle()'>"+
+    "<span class='po-sum-title'>"+title+"</span>"+
+    "<span class='po-sum-tot'><b>"+u.toLocaleString()+"</b> units &middot; <b>"+poUsdTxt(s)+"</b> &middot; "+
+      (auto?gs.length+" item"+(gs.length===1?"":"s"):fams.length+" model"+(fams.length===1?"":"s")+", "+gs.length+" variant"+(gs.length===1?"":"s"))+"</span>"+
+    "<span class='po-sum-chev' aria-hidden='true'>"+(PO_SUM_OPEN?"&#9652;":"&#9662;")+"</span></button>";
+  if(!PO_SUM_OPEN)return "<div class='po-sum closed'>"+head+"</div>";
+  var shown=PO_SUM_ALL?fams:fams.slice(0,PO_SUM_SHOW);
+  var q=PO_SEARCH.trim().toLowerCase();
+  var money=function(x){return x.priced?poUsdTxt(x.spend):"&mdash;";};
+  /* a variant: clicking it shows its orders */
+  var vrow=function(g,sub,main){
+    var pn=g.pns[0]||"",on=q&&pn&&q===pn.toLowerCase();
+    /* main: the model's only variant, shown under the model's name */
+    var pns=trkEsc(g.pns.join(", ")),line=main&&main!==g.name?trkEsc(g.name)+(pn?" &middot; "+pns:""):pns;
+    return "<button class='po-sum-row"+(sub?" po-sum-var":"")+(on?" on":"")+"' title='Show the orders with "+trkEsc(pn||g.name)+"' onclick='poSumPick(\""+trkEsc(pn)+"\")'>"+
+      "<span class='po-sum-name'>"+trkEsc(main||g.name)+(line?"<span class='po-sum-pn'>"+line+"</span>":"")+"</span>"+
+      "<span class='po-sum-u'>"+g.units.toLocaleString()+"</span>"+
+      "<span class='po-sum-s'>"+money(g)+"</span></button>";
+  };
+  /* a main model: one variant is shown as it is, several open underneath */
+  var frow=function(f){
+    if(f.vars.length===1)return vrow(f.vars[0],false,auto?"":f.key);
+    var open=!!PO_SUM_EXP[f.key];
+    return "<button class='po-sum-row po-sum-fam"+(open?" open":"")+"' aria-expanded='"+open+"' data-k='"+trkEsc(f.key)+"' onclick='poSumExp(this.getAttribute(\"data-k\"))'>"+
+      "<span class='po-sum-name'><span class='po-sum-arr' aria-hidden='true'>"+(open?"&#9662;":"&#9656;")+"</span>"+trkEsc(f.key)+
+        "<span class='po-sum-pn'>"+f.vars.length+" variant"+(f.vars.length===1?"":"s")+"</span></span>"+
+      "<span class='po-sum-u'>"+f.units.toLocaleString()+"</span>"+
+      "<span class='po-sum-s'>"+money(f)+"</span></button>"+
+      (open?"<div class='po-sum-vars'>"+f.vars.map(function(g){return vrow(g,true);}).join("")+"</div>":"");
+  };
+  /* two columns read top to bottom: the most bought first, down the left */
+  var cols="<div class='po-sum-cols' aria-hidden='true'><span>"+(auto?"Item":"Model")+"</span><span>Units</span><span>Spent</span></div>";
+  var half=shown.length>3?Math.ceil(shown.length/2):shown.length;
+  var colHtml=function(a){return a.length?"<div class='po-sum-col'>"+cols+a.map(frow).join("")+"</div>":"";};
+  return "<div class='po-sum'>"+head+
+    "<div class='po-sum-grid'>"+colHtml(shown.slice(0,half))+colHtml(shown.slice(half))+"</div>"+
+    (fams.length>PO_SUM_SHOW?"<button class='po-sum-more' onclick='poSumMore()'>"+(PO_SUM_ALL?"Show fewer":"Show all "+fams.length+(auto?" items":" models"))+"</button>":"")+
+    (miss>0?"<div class='po-sum-note'>"+miss.toLocaleString()+" units have no price on the PO, so they aren't in the spend.</div>":"")+
+  "</div>";
 }
