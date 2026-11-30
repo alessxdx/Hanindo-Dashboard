@@ -28,7 +28,7 @@ var PO_OFFICES=["China","Indonesia","Singapore"];
    incl. VAT). */
 var PO_FIRE="Fire fighting",PO_AUTO="Automotive";
 /* value, name, logo (icons/co/). Fire Fighting is a department of Hanindo Citra */
-var PO_SECS=[["","CUSTOM","custom"],[PO_AUTO,"Automotive","automotive"],[PO_FIRE,"Fire Fighting","citra"]];
+var PO_SECS=[["","CUSTOM","custom"],[PO_AUTO,"Automotive","automotive"],[PO_FIRE,"Fire Fighting","citra-fire"]];
 /* the company that buys from CUSTOM in each office: logo, name */
 var PO_COS={China:["shanghai","Hanindo Shanghai"],Singapore:["gralessando","Gralessando"],Indonesia:["automation","Hanindo Automation Solutions"]};
 function poLogo(k,alt){return "<span class='po-logo'><img src='icons/co/"+k+".png' alt='"+trkEsc(alt)+"'></span>";}
