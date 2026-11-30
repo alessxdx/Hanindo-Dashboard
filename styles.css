@@ -3708,7 +3708,7 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .po-cur-amt+.po-cur-amt{margin-left:16px}
 .po-cur-stack .po-cur-amt{display:block;margin-left:0}
 .po-sum-cols,.po-sum-row{grid-template-columns:minmax(150px,1.3fr) minmax(80px,2fr) 80px 150px}
-@media (max-width:700px){.po-sum-cols,.po-sum-row{grid-template-columns:minmax(0,1fr) 56px 118px;gap:10px}.po-grp2 .po-cur-amt{display:block;margin-left:0;text-align:right}}
+@media (max-width:700px){.po-sum-cols,.po-sum-row{grid-template-columns:minmax(0,1fr) 56px 118px;gap:10px}.po-grp2 .po-cur-amt{display:block;margin-left:0;text-align:right}.po-sum-figs .po-cur-row .po-cur-amt{display:block;margin-left:0}}
 .stat-grid:has(>.po-stat:only-child){grid-template-columns:minmax(0,1fr)!important}
 .stat-grid:has(>.po-stat:only-child)>.stat{grid-column:auto}
 .po-stat-cur{font-size:.45em;font-weight:600;color:var(--text-muted);letter-spacing:.04em;margin-left:2px}
