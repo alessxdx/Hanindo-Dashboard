@@ -122,7 +122,7 @@ function poFiltered(o){
     if(year&&poYear(p)!==year)return false;
     if(PO_FPAY&&!fire&&!o.anyPay&&!poUnpaid(p))return false;
     if(q){
-      var hay=(p.poNumber+" "+p.office+" "+p.notes+" "+p.invoiceNo+" "+
+      var hay=(p.poNumber+" "+p.office+" "+(p.section===PO_AUTO?p.vendor+" ":"")+p.notes+" "+p.invoiceNo+" "+
         poLinesFor(p._id).map(function(l){return l.pn+" "+l.description+" "+l.supplier+" "+l.itemGroup+" "+l.category;}).join(" ")).toLowerCase();
       if(hay.indexOf(q)===-1)return false;
     }
@@ -140,7 +140,7 @@ function poQuery(){return PO_SEARCH.trim().toLowerCase();}
 function poHas(s){var q=poQuery();return !!q&&String(s||"").toLowerCase().indexOf(q)>-1;}
 function poLineHit(l){return poHas(l.pn)||poHas(l.description)||poHas(l.supplier)||poHas(l.itemGroup)||poHas(l.category);}
 function poHitHtml(p){
-  if(!poQuery()||poHas(p.poNumber)||poHas(p.office))return "";
+  if(!poQuery()||poHas(p.poNumber)||poHas(p.office)||(p.section===PO_AUTO&&poHas(p.vendor)))return "";
   var hits=poLinesFor(p._id).filter(poLineHit),out=hits.slice(0,2).map(function(l){
     return "<div class='po-hit'>"+["<span class='po-q'>"+trkEsc(l.description||l.pn||"")+"</span>",
       l.pn&&l.description?"<span class='po-q'>"+trkEsc(l.pn)+"</span>":"",
@@ -404,7 +404,7 @@ function poTableHtml(list){
     byLabel[ml].push(p);
   });
   /* simple list: month heading with its total, then one row per PO */
-  var pay=PO_SHOW_PAY&&!fire,cols=fire?3:pay?5:4;
+  var pay=PO_SHOW_PAY&&!fire,cols=fire?3:pay?5:4,auto=PO_SECTION===PO_AUTO;
   var rows=groups.map(function(ml){
     var g=byLabel[ml];
     return "<tr class='po-grp2'><td colspan='"+(cols-1)+"'>"+ml+"</td>"+
@@ -412,7 +412,7 @@ function poTableHtml(list){
       g.map(function(p){
         return "<tr class='po-row"+(PO_SEL===p._id?" sel":"")+"' onclick='poSelect(\""+p._id+"\")'>"+
           "<td class='po-c-no'><span class='po-q'>"+trkEsc(p.poNumber)+"</span>"+poHitHtml(p)+"</td>"+
-          (fire?"":"<td class='po-c-of po-oftxt-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office||"")+"</td>")+
+          (fire?"":auto?"<td class='po-c-of po-c-sup'><span class='po-q'>"+trkEsc(p.vendor||"")+"</span></td>":"<td class='po-c-of po-oftxt-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office||"")+"</td>")+
           "<td class='po-c-date'>"+(p.date?trkFmtDate(p.date):"&mdash;")+"</td>"+
           (!pay?"":"<td class='po-c-st'>"+(p.paidDate?"<span class='po-paid'>Paid</span>":poUnpaid(p)?"<span class='po-unpaid' title='Invoiced, not yet paid'>Unpaid</span>":"")+"</td>")+
           "<td class='num po-c-amt'>"+poFmtMoney(p.total,p.currency)+"</td>"+
@@ -422,7 +422,7 @@ function poTableHtml(list){
   var sel=PO_SEL?PO_LIST.filter(function(p){return p._id===PO_SEL;})[0]:null;
   return "<div class='po-split"+(sel?" has-sel":"")+"'>"+
     "<div class='po-table-wrap'><table class='po-table po-list po-simple'>"+
-      "<thead><tr><th>"+(fire?"Expense sheet":"PO")+"</th>"+(fire?"":"<th>Office</th>")+"<th>Date</th>"+(pay?"<th>Status</th>":"")+"<th class='num'>Amount</th></tr></thead>"+
+      "<thead><tr><th>"+(fire?"Expense sheet":"PO")+"</th>"+(fire?"":"<th>"+(auto?"Supplier":"Office")+"</th>")+"<th>Date</th>"+(pay?"<th>Status</th>":"")+"<th class='num'>Amount</th></tr></thead>"+
       "<tbody>"+rows+"</tbody></table></div>"+
     (sel?(sel.section===PO_FIRE?poFirePanelHtml(sel):poPanelHtml(sel)):"")+
   "</div>";
@@ -443,7 +443,7 @@ function poPanelHtml(p){
     "<div class='po-panel-head'><span class='po-panel-no'>"+trkEsc(p.poNumber)+"</span>"+
       (PO_FULL?"":"<button class='trk-pn-expand' title='Open full page' aria-label='Open full page' onclick='poToggleFull()'>&#x2922;</button><button class='po-panel-x' aria-label='Close' onclick='poSelect(\"\")'>&times;</button>")+"</div>"+
     (PO_COS[p.office]&&!p.section?"<div class='po-panel-co'>"+poLogo(PO_COS[p.office][0],PO_COS[p.office][1])+"</div>":"")+
-    "<div class='po-panel-meta'>"+(p.office?"<span class='trk-badge po-of-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office)+" office</span>":"")+
+    "<div class='po-panel-meta'>"+(p.section===PO_AUTO?(p.vendor?"<span class='trk-badge po-sup'>"+trkEsc(p.vendor)+"</span>":""):p.office?"<span class='trk-badge po-of-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office)+" office</span>":"")+
       (p.date?"<span>"+trkFmtDate(p.date)+"</span>":"")+"</div>"+
     "<div class='po-panel-total'>"+poFmtMoney(p.total,p.currency)+
       ((p.currency!=="USD"&&typeof fxUsdText==="function"&&p.total!==null)?" <span class='trk-value-usd'>"+fxUsdText(p.total,p.currency)+"</span>":"")+"</div>"+
@@ -653,7 +653,7 @@ function poModelPanelHtml(){
     (miss>0?"<div class='po-dim'>"+miss.toLocaleString()+" units have no price recorded</div>":"")+
     (g.pns.length>1?table("By part number",function(b){return b.l.pn;}):"")+
     table("By year",function(b){return poYear(b.p);},function(a,b){return b.localeCompare(a);})+
-    (PO_FOFFICE?"":table("By office",function(b){return b.p.office;}))+
+    (PO_SECTION===PO_AUTO?table("By supplier",function(b){return b.p.vendor;}):PO_FOFFICE?"":table("By office",function(b){return b.p.office;}))+
     "<div class='po-panel-sec'>"+g.buys.length+" order line"+(g.buys.length===1?"":"s")+"</div>"+
     g.buys.slice().reverse().map(function(b){
       return "<button class='po-pl po-mb' onclick='poOpenFromModel(\""+b.p._id+"\")'>"+
@@ -759,7 +759,7 @@ function poOpenModal(){
   document.getElementById("po-modal-title").textContent=poIsFire()?"Add fire fighting expenses":"Add purchase order";
   document.getElementById("btn-delete-po").style.display="none";
   m.querySelectorAll("input,textarea").forEach(function(el){el.value="";});
-  document.getElementById("po-office").value="";
+  document.getElementById("po-office").value=PO_SECTION===PO_AUTO?"Indonesia":"";
   document.getElementById("po-currency").value=poIsFire()?"IDR":"USD";
   document.getElementById("pol-rows").innerHTML="";
   document.getElementById("po-parse-status").textContent="";
@@ -777,6 +777,7 @@ function poEdit(id){
   document.getElementById("btn-delete-po").style.display="inline-flex";
   document.getElementById("po-number").value=p.poNumber;
   document.getElementById("po-office").value=p.office||"";
+  document.getElementById("po-vendor").value=p.section===PO_AUTO?p.vendor||"":"";
   document.getElementById("po-date").value=p.date?String(p.date).slice(0,10):"";
   document.getElementById("po-currency").value=p.currency||"USD";
   document.getElementById("po-total").value=p.total===null?"":p.total;
@@ -814,6 +815,7 @@ async function poSave(){
   var p={
     poNumber:num,
     office:document.getElementById("po-office").value,
+    vendor:PO_EDIT_SEC===PO_AUTO?document.getElementById("po-vendor").value.trim():"",
     date:document.getElementById("po-date").value,
     currency:document.getElementById("po-currency").value,
     total:totRaw===""?null:parseFloat(totRaw),
@@ -1189,6 +1191,11 @@ function poFireBodyHtml(p){
 function poModalMode(fire){
   var m=document.getElementById("modal-po");
   m.classList.toggle("po-fire",!!fire);
+  /* Automotive: the supplier takes the place of the office */
+  var auto=!fire&&PO_EDIT_SEC===PO_AUTO;
+  m.classList.toggle("po-auto",auto);
+  var vl=document.getElementById("po-vendor-list");
+  if(vl&&auto){var seen={};vl.innerHTML=PO_LIST.filter(function(x){return x.section===PO_AUTO&&x.vendor&&!seen[x.vendor]&&(seen[x.vendor]=1);}).map(function(x){return x.vendor;}).sort().map(function(v){return "<option value='"+trkEsc(v)+"'>";}).join("");}
   var lab=document.getElementById("po-number-label");if(lab)lab.textContent=fire?"Name *":"PO number *";
   var num=document.getElementById("po-number");if(num)num.placeholder=fire?"e.g. Expenses 13 Nov 2026":"e.g. CUSTOM013-0925";
   var dl=document.getElementById("po-date-label");if(dl)dl.textContent=fire?"Date":"PO date";

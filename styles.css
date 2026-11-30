@@ -2892,6 +2892,11 @@ ul.od-notes li+li{border-top:1px solid var(--divider)}
 .po-panel.po-full .po-panel-no{font-size:22px}
 /* expense sheet <-> project links */
 .po-fire-only{display:none}
+/* Automotive: supplier instead of office */
+.po-auto-only{display:none}
+#modal-po.po-auto .po-auto-only{display:flex}
+#modal-po.po-auto .po-office-only{display:none}
+.po-simple td.po-c-sup{color:var(--text-strong)}
 #modal-po.po-fire .po-fire-only{display:flex}
 .po-proj-link,.po-exp-link{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;font-size:13px;color:var(--text-strong);background:var(--bg-soft);border:1px solid var(--border);border-radius:8px;padding:9px 12px;cursor:pointer;margin-top:4px}
 .po-proj-link:hover,.po-exp-link:hover{border-color:var(--border-strong);background:var(--bg-hover)}
