@@ -1311,7 +1311,7 @@ function poBySupplier(lines){
    P/Ns); Automotive counts every item. A row shows that model's orders. */
 var PO_SUM_ALL=false,PO_SUM_OPEN=true;
 try{PO_SUM_OPEN=localStorage.getItem("cpd_po_sum")!=="0";}catch(e){}
-var PO_SUM_SHOW=8;
+var PO_SUM_SHOW=6;
 function poSumToggle(){PO_SUM_OPEN=!PO_SUM_OPEN;try{localStorage.setItem("cpd_po_sum",PO_SUM_OPEN?"1":"0");}catch(e){}renderPOs();}
 function poSumMore(){PO_SUM_ALL=!PO_SUM_ALL;renderPOs();}
 function poSumPick(pn){
@@ -1344,41 +1344,35 @@ function poSummaryHtml(list){
   var title=(auto?"Items":"Printers")+" bought "+(PO_FYEAR?"in "+PO_FYEAR:"in all years")+(PO_FOFFICE?" &middot; "+trkEsc(PO_FOFFICE):"");
   var head="<button class='po-sum-head' aria-expanded='"+PO_SUM_OPEN+"' onclick='poSumToggle()'>"+
     "<span class='po-sum-title'>"+title+"</span>"+
-    "<span class='po-sum-tot'><b>"+u.toLocaleString()+"</b> units &middot; <b>"+poUsdTxt(s)+"</b> &middot; "+
-      (auto?gs.length+" item"+(gs.length===1?"":"s"):fams.length+" model"+(fams.length===1?"":"s")+", "+gs.length+" variant"+(gs.length===1?"":"s"))+"</span>"+
-    "<span class='po-sum-chev' aria-hidden='true'>"+(PO_SUM_OPEN?"&#9652;":"&#9662;")+"</span></button>";
+    "<span class='po-sum-figs'><span><b>"+u.toLocaleString()+"</b> units</span><span><b>"+poUsdTxt(s)+"</b> spent</span></span>"+
+    "<span class='po-sum-chev' aria-hidden='true'>"+(PO_SUM_OPEN?"Hide":"Show")+"</span></button>";
   if(!PO_SUM_OPEN)return "<div class='po-sum closed'>"+head+"</div>";
   var shown=PO_SUM_ALL?fams:fams.slice(0,PO_SUM_SHOW);
-  var q=PO_SEARCH.trim().toLowerCase();
+  var max=fams[0].units||1,q=PO_SEARCH.trim().toLowerCase();
   var money=function(x){return x.priced?poUsdTxt(x.spend):"&mdash;";};
-  /* a variant: clicking it shows its orders */
-  var vrow=function(g,sub,main){
+  var bar=function(n){return "<span class='po-sum-bar'><i style='width:"+Math.max(2,Math.round(n/max*100))+"%'></i></span>";};
+  /* a variant (inside an opened model): name and P/N; a click shows its orders */
+  var vrow=function(g){
     var pn=g.pns[0]||"",on=q&&pn&&q===pn.toLowerCase();
-    /* main: the model's only variant, shown under the model's name */
-    var pns=trkEsc(g.pns.join(", ")),line=main&&main!==g.name?trkEsc(g.name)+(pn?" &middot; "+pns:""):pns;
-    return "<button class='po-sum-row"+(sub?" po-sum-var":"")+(on?" on":"")+"' title='Show the orders with "+trkEsc(pn||g.name)+"' onclick='poSumPick(\""+trkEsc(pn)+"\")'>"+
-      "<span class='po-sum-name'>"+trkEsc(main||g.name)+(line?"<span class='po-sum-pn'>"+line+"</span>":"")+"</span>"+
-      "<span class='po-sum-u'>"+g.units.toLocaleString()+"</span>"+
-      "<span class='po-sum-s'>"+money(g)+"</span></button>";
+    return "<button class='po-sum-row po-sum-var"+(on?" on":"")+"' title='Show the orders with "+trkEsc(pn||g.name)+"' onclick='poSumPick(\""+trkEsc(pn)+"\")'>"+
+      "<span class='po-sum-name'>"+trkEsc(g.name)+(pn?" <span class='po-sum-pn'>"+trkEsc(g.pns.join(", "))+"</span>":"")+"</span>"+
+      bar(g.units)+"<span class='po-sum-u'>"+g.units.toLocaleString()+"</span><span class='po-sum-s'>"+money(g)+"</span></button>";
   };
-  /* a main model: one variant is shown as it is, several open underneath */
+  /* a main model: just its name; with several variants it opens */
   var frow=function(f){
-    if(f.vars.length===1)return vrow(f.vars[0],false,auto?"":f.key);
-    var open=!!PO_SUM_EXP[f.key];
-    return "<button class='po-sum-row po-sum-fam"+(open?" open":"")+"' aria-expanded='"+open+"' data-k='"+trkEsc(f.key)+"' onclick='poSumExp(this.getAttribute(\"data-k\"))'>"+
-      "<span class='po-sum-name'><span class='po-sum-arr' aria-hidden='true'>"+(open?"&#9662;":"&#9656;")+"</span>"+trkEsc(f.key)+
-        "<span class='po-sum-pn'>"+f.vars.length+" variant"+(f.vars.length===1?"":"s")+"</span></span>"+
-      "<span class='po-sum-u'>"+f.units.toLocaleString()+"</span>"+
-      "<span class='po-sum-s'>"+money(f)+"</span></button>"+
-      (open?"<div class='po-sum-vars'>"+f.vars.map(function(g){return vrow(g,true);}).join("")+"</div>":"");
+    var many=f.vars.length>1,open=many&&!!PO_SUM_EXP[f.key],one=f.vars[0],pn=!many&&one.pns[0]||"";
+    var on=!many&&q&&pn&&q===pn.toLowerCase();
+    var click=many?"poSumExp(this.getAttribute(\"data-k\"))":"poSumPick(\""+trkEsc(pn)+"\")";
+    return "<button class='po-sum-row"+(open?" open":"")+(on?" on":"")+"' data-k='"+trkEsc(f.key)+"'"+(many?" aria-expanded='"+open+"'":"")+
+      " title='"+(many?"Show the "+f.vars.length+" variants":"Show the orders with "+trkEsc(pn||f.key))+"' onclick='"+click+"'>"+
+      "<span class='po-sum-name'>"+trkEsc(auto?one.name:f.key)+(many?" <span class='po-sum-tag'>"+f.vars.length+" variants "+(open?"&#9652;":"&#9662;")+"</span>":"")+"</span>"+
+      bar(f.units)+"<span class='po-sum-u'>"+f.units.toLocaleString()+"</span><span class='po-sum-s'>"+money(f)+"</span></button>"+
+      (open?"<div class='po-sum-vars'>"+f.vars.map(vrow).join("")+"</div>":"");
   };
-  /* two columns read top to bottom: the most bought first, down the left */
-  var cols="<div class='po-sum-cols' aria-hidden='true'><span>"+(auto?"Item":"Model")+"</span><span>Units</span><span>Spent</span></div>";
-  var half=shown.length>3?Math.ceil(shown.length/2):shown.length;
-  var colHtml=function(a){return a.length?"<div class='po-sum-col'>"+cols+a.map(frow).join("")+"</div>":"";};
   return "<div class='po-sum'>"+head+
-    "<div class='po-sum-grid'>"+colHtml(shown.slice(0,half))+colHtml(shown.slice(half))+"</div>"+
+    "<div class='po-sum-cols' aria-hidden='true'><span>"+(auto?"Item":"Model")+"</span><span></span><span>Units</span><span>Spent</span></div>"+
+    shown.map(frow).join("")+
     (fams.length>PO_SUM_SHOW?"<button class='po-sum-more' onclick='poSumMore()'>"+(PO_SUM_ALL?"Show fewer":"Show all "+fams.length+(auto?" items":" models"))+"</button>":"")+
-    (miss>0?"<div class='po-sum-note'>"+miss.toLocaleString()+" units have no price on the PO, so they aren't in the spend.</div>":"")+
+    (miss>0?"<div class='po-sum-note'>"+miss.toLocaleString()+" units have no price on the PO, so they are not in the spend.</div>":"")+
   "</div>";
 }
