@@ -111,10 +111,11 @@ function poSearchInput(v){
 }
 
 /* ===== filtering ===== */
-/* o.year: another year than the picked one; o.anyPay: paid ones too */
+/* o.year: another year than the picked one; o.anyPay: paid ones too;
+   o.noSearch: as if the search box were empty */
 function poFiltered(o){
   o=o||{};
-  var q=PO_SEARCH.trim().toLowerCase();
+  var q=o.noSearch?"":PO_SEARCH.trim().toLowerCase();
   var fire=poIsFire(),year=o.year!==undefined?o.year:PO_FYEAR;
   return PO_LIST.filter(function(p){
     if(!poInSec(p))return false;
@@ -310,7 +311,7 @@ function renderPOs(){
     poMarkHits();
     return;
   }
-  content.innerHTML=tabs+toolbar+(fire?"":poGapHtml())+(fire?(PO_VIEW==="models"?poFireGroupsHtml(list):poTableHtml(list)):(PO_VIEW==="models"?poModelsHtml(list):poSummaryHtml(list)+poTableHtml(list)));
+  content.innerHTML=tabs+toolbar+(fire?"":poGapHtml())+(fire?(PO_VIEW==="models"?poFireGroupsHtml(list):poTableHtml(list)):(PO_VIEW==="models"?poModelsHtml(list):poSummaryHtml(poSumPicked()?poFiltered({noSearch:true}):list)+poTableHtml(list)));
   poMarkHits();
 }
 
@@ -1314,9 +1315,14 @@ try{PO_SUM_OPEN=localStorage.getItem("cpd_po_sum")!=="0";}catch(e){}
 var PO_SUM_SHOW=6;
 function poSumToggle(){PO_SUM_OPEN=!PO_SUM_OPEN;try{localStorage.setItem("cpd_po_sum",PO_SUM_OPEN?"1":"0");}catch(e){}renderPOs();}
 function poSumMore(){PO_SUM_ALL=!PO_SUM_ALL;renderPOs();}
+/* A model picked in the summary only narrows the order list below; the
+   summary itself keeps every model, with the picked one marked. */
+var PO_SUM_PICK="";
+function poSumPicked(){var q=PO_SEARCH.trim().toLowerCase();return !!q&&q===PO_SUM_PICK;}
 function poSumPick(pn){
   if(!pn)return;
   PO_SEARCH=PO_SEARCH.trim().toLowerCase()===pn.toLowerCase()?"":pn;
+  PO_SUM_PICK=PO_SEARCH.toLowerCase();
   PO_SEL="";renderPOs();
 }
 /* main printer of a model ("K80", "TK180"): its variants are one row that opens */
