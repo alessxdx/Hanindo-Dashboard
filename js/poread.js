@@ -294,7 +294,7 @@ async function poReadPdf(file){
       /* "Total DDP : 35,232.00" - the amount after the colon */
       if(v.from!=="below")v=v.slice(0,2);
       var best=kk==="totalC"?a.reduce(function(m,x){return x.v>m.v?x:m;}):a[a.length>1&&/:/.test(v[0])?poAmounts(v[0].split(":").pop()).length?a.length-1:0:0];
-      cand.push({k:kk,v:best.v,cur:poCurOf(txt)||poCurOf(R.rows[L.cell.row].text),label:L.cell.text.replace(/[:\s]+$/,"")});
+      cand.push({k:kk,v:best.v,cur:poCurOf(txt)||poCurOf(R.rows[L.cell.row].text),src:txt+" "+R.rows[L.cell.row].text,label:L.cell.text.replace(/[:\s]+$/,"")});
     });
   });
   var pick=function(k){var c=cand.filter(function(x){return x.k===k;});return c.length?c.reduce(function(m,x){return x.v>m.v?x:m;}):null;};
@@ -310,16 +310,24 @@ async function poReadPdf(file){
     var big=null;
     R.rows.forEach(function(r){
       if(/(tel|phone|fax|telp|hp|npwp|vat\s*id|tax\s*id|account|rekening|a\/c|swift|iban|no\.\s*rek)/i.test(r.text))return;
-      poAmounts(r.text).forEach(function(a){if(a.sep&&(!big||a.v>big.v))big={v:a.v,cur:poCurOf(r.text),label:"",guess:true};});
+      poAmounts(r.text).forEach(function(a){if(a.sep&&(!big||a.v>big.v))big={v:a.v,cur:poCurOf(r.text),src:r.text,label:"",guess:true};});
     });
     T=big;
   }
   if(T){
     res.total=T.v;res.totalLabel=T.label;res.totalGuess=!!T.guess;
+    var curLabel=!!res.currency;
     if(!res.currency)res.currency=T.cur;
-    /* a bare "$" is not always US dollars: when the document never says USD
-       but does say SGD (or S$), the dollars are Singapore dollars */
-    if(res.currency==="USD"&&!/\bUSD\b|US\$|US\s*Dollar/i.test(all)&&/\bSGD\b|S\$|Singapore\s*Dollar/i.test(all))res.currency="SGD";
+    /* the total is written with only "$": which dollar is a guess, so the box asks */
+    if(!curLabel&&T.cur==="USD"&&!/\bUSD\b|US\$|US\s*Dollar/i.test(T.src||"")){
+      res.curBare=true;
+      var sgdRow=R.rows.find(function(r){return /\bSGD\b|S\$|Singapore\s*Dollar/i.test(r.text);});
+      var usdRow=R.rows.find(function(r){return /\bUSD\b|US\$|US\s*Dollar/i.test(r.text);});
+      /* the document never says USD but does say SGD: Singapore dollars */
+      var cellOf=function(row,re){var c=row.cells.find(function(c){return re.test(c.text);});return c?c.text:row.text;};
+      if(sgdRow&&!usdRow){res.currency="SGD";res.curSeen=cellOf(sgdRow,/\bSGD\b|S\$|Singapore\s*Dollar/i);}
+      else if(usdRow)res.curSeen=cellOf(usdRow,/\bUSD\b|US\$|US\s*Dollar/i);
+    }
     if(B&&Math.abs(B.v-T.v)>0.005&&B.v<T.v)res.beforeTax=B.v;
   }
   if(!res.currency){
@@ -484,6 +492,14 @@ function trkPoShow(){
   h+=row(r.isInvoice?"Customer PO":"PO number",trkEsc(r.poNo||""));
   h+=row(r.isInvoice?"Invoice date":"PO date",r.date?trkFmtDate(r.date):"");
   if(r.buyer)h+=row("Customer",trkEsc(r.buyer)+(p&&p.customer&&!trkPoSameName(r.buyer,p.customer)?" <span class='te-po-warn'>not this project's customer ("+trkEsc(p.customer)+")?</span>":""));
+  if(r.total&&r.curBare){
+    /* the amounts only show "$": ask which dollar */
+    var copts=TRK_PO_CURS.map(function(c){return "<option"+(c===cur?" selected":"")+">"+c+"</option>";}).join("");
+    h+=row("Currency","<select id='te-po-cur' onchange='trkPoSetCur(this.value)'>"+copts+"</select> "+
+      "<span class='te-po-warn'>The amounts only show \"$\""+
+      (r.curSeen?", and the document says: <i>"+trkEsc(r.curSeen.slice(0,80))+"</i>":", and the document doesn't say which dollar")+
+      ". Please check the currency.</span>");
+  }
   if(r.total){
     h+=row("Total value","<b>"+trkEsc(trkPoMoney(r.total,cur))+"</b>"+
       (r.beforeTax?" <span class='te-po-sub'>before tax "+trkEsc(trkPoMoney(r.beforeTax,cur))+"</span>":"")+
@@ -530,6 +546,14 @@ function trkPoTaxOn(p,r,cur){
     if(Math.abs(p.estValue-want)<=Math.max(1,want*0.0005))return rates[i]+"% "+name;
   }
   return "";
+}
+/* the currency picked in the box: details, project value and the box follow it */
+function trkPoSetCur(c){
+  if(!TRK_PO)return;
+  var r=TRK_PO.res;r.currency=c;r.curFromProject=false;
+  var keep=document.getElementById("te-po-val"),was=keep?keep.checked:null;
+  trkPoFill(r);trkPoShow();
+  var v=document.getElementById("te-po-val");if(v&&was!==null)v.checked=was;
 }
 /* the PDF was taken off the update: forget what it said */
 function trkPoDropped(name){if(TRK_PO&&TRK_PO.res.file===name){TRK_PO=null;TRK_PO_TOKEN++;var b=document.getElementById("te-po");if(b){b.innerHTML="";b.style.display="none";}}}
