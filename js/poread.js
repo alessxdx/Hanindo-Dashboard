@@ -478,7 +478,9 @@ function trkPoShow(){
   var acts="";
   if(p&&r.total){
     var same=p.estValue!==null&&Math.abs(p.estValue-r.total)<0.005&&p.currency===cur;
+    var tax=same?0:trkPoTaxOn(p,r,cur);
     if(same)acts+="<div class='te-po-ok'>The project value is already "+trkEsc(trkPoMoney(r.total,cur))+".</div>";
+    else if(tax)acts+="<div class='te-po-ok'>The project value "+trkEsc(trkPoMoney(p.estValue,p.currency))+" is this PO total plus "+tax+", so it stays as it is.</div>";
     else if(TRK_PO_CURS.indexOf(cur)<0)acts+="<div class='te-po-warn'>"+trkEsc(cur||"This currency")+" can't be a project currency, so the project value is left as it is.</div>";
     else{
       var opts="<option value='total'>"+trkEsc(trkPoMoney(r.total,cur))+" (total)</option>"+
@@ -495,6 +497,18 @@ function trkPoShow(){
   h+=acts?"<div class='te-po-acts'>"+acts+"</div>":"";
   h+="<div class='te-po-sub te-po-foot'>The type, title and details were filled in from the PDF. Check them before saving; nothing changes until you save.</div>";
   box.innerHTML=h;box.style.display="";
+}
+/* the project value is the PO total plus tax (IDR with 11% PPN, SGD with 9% GST...):
+   the name and rate when it is, else "" */
+function trkPoTaxOn(p,r,cur){
+  if(!p||p.estValue===null||p.currency!==cur||!r.total)return "";
+  var name=cur==="IDR"?"PPN":cur==="SGD"?"GST":"VAT";
+  var rates=[11,12,10,9,8,7,6,5,13,15,16,17,20];
+  for(var i=0;i<rates.length;i++){
+    var want=r.total*(1+rates[i]/100);
+    if(Math.abs(p.estValue-want)<=Math.max(1,want*0.0005))return rates[i]+"% "+name;
+  }
+  return "";
 }
 /* the PDF was taken off the update: forget what it said */
 function trkPoDropped(name){if(TRK_PO&&TRK_PO.res.file===name){TRK_PO=null;TRK_PO_TOKEN++;var b=document.getElementById("te-po");if(b){b.innerHTML="";b.style.display="none";}}}
