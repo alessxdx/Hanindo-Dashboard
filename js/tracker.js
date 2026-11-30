@@ -2104,10 +2104,13 @@ function trkAddFiles(){
   files.forEach(function(f){TRK_ATT.push({name:f.name||"file",file:f});});
   if(input)input.value="";
   trkRenderAttList();
+  if(typeof trkPoScan==="function")trkPoScan(files);
 }
 function trkRemoveAtt(e,i){
   if(e)e.preventDefault();
+  var gone=TRK_ATT[i];
   TRK_ATT.splice(i,1);
+  if(gone&&typeof trkPoDropped==="function")trkPoDropped(gone.name);
   trkRenderAttList();
 }
 /* Drag & drop onto the open entry modal stages files exactly like the
@@ -2135,7 +2138,7 @@ function trkRemoveAtt(e,i){
     if(box)box.classList.remove("trk-dragover");
     var files=(e.dataTransfer&&e.dataTransfer.files)?Array.prototype.slice.call(e.dataTransfer.files):[];
     files.forEach(function(f){TRK_ATT.push({name:f.name||"file",file:f});});
-    if(files.length)trkRenderAttList();
+    if(files.length){trkRenderAttList();if(typeof trkPoScan==="function")trkPoScan(files);}
   });
 })();
 async function trkUploadFile(file){
@@ -2165,6 +2168,7 @@ function trkOpenEntryModal(){
   var fi=document.getElementById("te-files");if(fi)fi.value="";
   TRK_ATT=[];
   trkRenderAttList();
+  if(typeof trkPoReset==="function")trkPoReset();
   m.classList.add("open");
 }
 /* The follow-up date lives on the project (shared, not per entry). The
@@ -2243,6 +2247,7 @@ function trkEditEntry(ev,id){
   document.getElementById("te-details").value=e.details;
   var fi=document.getElementById("te-files");if(fi)fi.value="";
   TRK_ATT=(e.attachments||[]).map(function(a){return{name:a.name,url:a.url};});
+  if(typeof trkPoReset==="function")trkPoReset();
   trkRenderAttList();
   m.classList.add("open");
 }
@@ -2313,6 +2318,7 @@ async function trkSaveEntry(){
       }catch(err){console.error("Payment update failed:",err);}
     }
   }else if(oldType==="Payment received")await trkResyncPayment(TRK_SEL);
+  if(typeof trkPoApply==="function")await trkPoApply(TRK_SEL);
   hideLoad();
   closeModal("modal-trk-entry");
   renderTracker();

@@ -3913,3 +3913,19 @@ font[size="7"]{font-size:2em;line-height:1.3}
 @media (max-width:700px){.trk-band2-logo,.trk-simple .trk-band2-logo{height:18px}}
 .trk-band2-logo.trk-band2-logo-tall,.trk-simple .trk-band2-logo.trk-band2-logo-tall{height:32px;vertical-align:-8px}
 @media (max-width:700px){.trk-band2-logo.trk-band2-logo-tall,.trk-simple .trk-band2-logo.trk-band2-logo-tall{height:26px;vertical-align:-6px}}
+/* tracker update: what was read from a PO PDF */
+.te-po{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--text)}
+.te-po-head{font-weight:700;color:var(--text-strong);margin-bottom:8px;overflow-wrap:anywhere}
+.te-po-grid{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px}
+.te-po-k{color:var(--text-muted)}
+.te-po-v{color:var(--text-strong);overflow-wrap:anywhere;min-width:0}
+.te-po-sub{color:var(--text-muted);font-size:12px}
+.te-po-warn{color:#b54708;font-size:12px;font-weight:600}
+:root[data-theme="dark"] .te-po-warn{color:#fec84b}
+.te-po-ok{color:var(--text-muted);font-size:12.5px}
+.te-po-acts{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.te-po-chk{display:flex;align-items:flex-start;gap:8px;font-weight:400;font-size:13px;color:var(--text-strong);cursor:pointer;text-transform:none;letter-spacing:0;margin:0}
+.te-po-chk input{width:auto;margin-top:2px;flex:none}
+.te-po-chk select{width:auto;padding:2px 6px;font-size:13px}
+.te-po-foot{margin-top:8px}
+@media (max-width:700px){.te-po-grid{grid-template-columns:1fr;gap:0}.te-po-k{margin-top:6px;font-size:12px}}
