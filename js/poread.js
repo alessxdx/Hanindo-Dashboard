@@ -130,6 +130,7 @@ function poUsDates(text){
 
 /* ---------- labels ---------- */
 var PO_LABELS={
+  invNo:/^(?:(?:tax\s*)?invoice\s*(?:no\.?|number|num|#|nbr)|inv\.?\s*(?:no\.?|#)|no\.?\s*(?:invoice|inv\.?|faktur|tagihan)|nomor\s*(?:invoice|faktur|tagihan)|faktur\s*(?:no\.?|#))(?=\s|:|$|#)/i,
   poNo:/^(?:p\.?\s?o\.?\s*(?:no\.?|number|num|#|nbr)|purchase\s*order\s*(?:no\.?|number|#)|order\s*(?:no\.?|number|#)|no\.?\s*(?:p\.?o\.?|pesanan)|nomor\s*(?:p\.?o\.?|pesanan)|po\s*#?)(?=\s|:|$|#)/i,
   date:/^(?:p\.?o\.?\s*date|order\s*date|date\s*of\s*(?:order|po)|issue\s*date|tanggal(?:\s*(?:p\.?o\.?|pesanan))?|tgl\.?|date)(?=\s|:|$)/i,
   currency:/^(?:currency|curr\.?|mata\s*uang)(?=\s|:|$)/i,
@@ -175,7 +176,7 @@ function poFindLabels(R){
           if(tries[i].two&&rest)continue;
           /* a label word starting a sentence ("Customer provides...", "Payment terms and...")
              is not a label: without a colon the rest must look like a value */
-          if(rest&&!/^\s*[:#=\-–]/.test(after)&&!/^total[ABC]$/.test(k)&&k!=="poNo"&&k!=="stop"){
+          if(rest&&!/^\s*[:#=\-–]/.test(after)&&!/^total[ABC]$/.test(k)&&k!=="poNo"&&k!=="invNo"&&k!=="stop"){
             if(k==="date"||k==="deliv"){if(!poDate(rest,false))continue;}
             else if(k==="pay"){if(!/\d|%|\b(?:cod|cbd|cash|advance|t\/?t|net)\b/i.test(rest)||/^(?:and|are|will|shall|is|to|of)\b/i.test(rest))continue;}
             else if(k==="ship"){if(!/\b(?:EXW|FCA|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP|franco|delivered)\b/i.test(rest))continue;}
@@ -259,6 +260,17 @@ async function poReadPdf(file){
       String(file.name).match(/(?:PO|#)\s*[#\-_ ]?\s*([A-Z]{0,4}\d[\w\-]{3,})/i);
     if(mm)res.poNo=mm[1].replace(/[.\-\/]+$/,"");
   }
+  /* invoice number, and is this an invoice rather than a PO? */
+  of("invNo").some(function(L){
+    var v=poValue(R,L,labels,1,function(t){return /\d/.test(t);}).join(" ");
+    var m=v.match(/[A-Z0-9][A-Z0-9\-\/._]*\d[A-Z0-9\-\/._]*/i);
+    if(m&&m[0].length>=3&&!poDate(m[0],us)){res.invNo=m[0].replace(/[.\-\/]+$/,"");return true;}
+  });
+  var fileInv=String(file.name).match(/^(?:INV(?:OICE)?[\s\-_#]*)?((?:IV|INV)[\w\-]*\d[\w\-]*|\d{2,})/i);
+  var head=R.rows.slice(0,12).map(function(r){return r.text;}).join("\n");
+  res.isInvoice=!!res.invNo||/^\s*(?:tax\s*|commercial\s*|proforma\s*)?invoice\b|^\s*faktur\b/im.test(head)||/^(?:IV\d|INV)/i.test(file.name)||/invoice/i.test(file.name);
+  if(res.isInvoice&&/^\s*purchase\s*order\b/im.test(head)&&!res.invNo)res.isInvoice=false;
+  if(res.isInvoice&&!res.invNo&&fileInv&&/^(?:INV|IV)/i.test(file.name))res.invNo=fileInv[1].replace(/[.\-\/]+$/,"");
   /* date */
   of("date").some(function(L){var d=poDate(poValue(R,L,labels,1).join(" "),us);if(d){res.date=d;return true;}});
   of("deliv").some(function(L){var d=poDate(poValue(R,L,labels,2).join(" "),us);if(d){res.deliveryDate=d;return true;}});
@@ -380,7 +392,7 @@ async function poReadPdf(file){
     }
   }
   if(res.contact&&!res.contact.name&&!res.contact.email)delete res.contact;
-  res.found=!!(res.total||res.poNo||res.payTerms);
+  res.found=!!(res.total||res.poNo||res.invNo||res.payTerms);
   return res;
 }
 
@@ -422,8 +434,9 @@ function trkPoTermsInSchedule(r){return !!(r.paySchedule&&r.payTerms&&/%/.test(r
 /* the text that goes in the update's details */
 function trkPoSummary(r){
   var L=[];
-  if(r.poNo)L.push("PO number: "+r.poNo);
-  if(r.date)L.push("PO date: "+trkFmtDate(r.date));
+  if(r.invNo)L.push("Invoice number: "+r.invNo);
+  if(r.poNo)L.push(r.isInvoice?"Customer PO: "+r.poNo:"PO number: "+r.poNo);
+  if(r.date)L.push((r.isInvoice?"Invoice date: ":"PO date: ")+trkFmtDate(r.date));
   if(r.total)L.push("Total value: "+trkPoMoney(r.total,r.currency)+(r.beforeTax?" (before tax "+trkPoMoney(r.beforeTax,r.currency)+")":""));
   if(r.payTerms&&!trkPoTermsInSchedule(r))L.push("Payment terms: "+trkPoClean(r.payTerms));
   if(r.paySchedule){L.push("Payment schedule:");r.paySchedule.forEach(function(s){L.push("- "+trkPoClean(s));});}
@@ -435,12 +448,16 @@ function trkPoSummary(r){
 /* only empty fields (or ones this filled before) are filled */
 function trkPoFill(r){
   var ty=document.getElementById("te-type");
-  if(ty&&ty.value==="Note"&&(r.looksPO||r.total)){ty.value="Purchase order";if(typeof trkSyncEntryPaymentVis==="function")trkSyncEntryPaymentVis();}
+  if(ty&&(ty.value==="Note"||(ty.value==="Purchase order"&&TRK_PO_AUTO.type))&&(r.isInvoice||r.looksPO||r.total)){
+    var nty=r.isInvoice?"Invoice":"Purchase order";
+    if(ty.value!==nty){ty.value=nty;TRK_PO_AUTO.type=nty;if(typeof trkSyncEntryPaymentVis==="function")trkSyncEntryPaymentVis();}
+  }
   /* the update is dated like the PO (not in the future, not years back) */
   var de=document.getElementById("te-date"),td=trkToday();
   if(de&&r.date&&r.date<=td&&(Date.parse(td)-Date.parse(r.date))/864e5<120&&(de.value===td||de.value===TRK_PO_AUTO.date)){de.value=r.date;TRK_PO_AUTO.date=r.date;}
   var t=document.getElementById("te-title"),d=document.getElementById("te-details");
-  var nt=r.poNo?"PO "+r.poNo:"Purchase order",nd=trkPoSummary(r);
+  var inv=r.isInvoice||(ty&&ty.value==="Invoice");
+  var nt=inv?(r.invNo?"Invoice "+r.invNo:"Invoice"):(r.poNo?"PO "+r.poNo:"Purchase order"),nd=trkPoSummary(r);
   if(t&&(!t.value.trim()||t.value===TRK_PO_AUTO.title)){t.value=nt;TRK_PO_AUTO.title=nt;}
   if(d&&(!d.value.trim()||d.value===TRK_PO_AUTO.details)){d.value=nd;TRK_PO_AUTO.details=nd;}
 }
@@ -460,8 +477,9 @@ function trkPoShow(){
   var r=TRK_PO.res,p=trkPoProj(),cur=r.currency||"";
   var row=function(k,v){return v?"<div class='te-po-k'>"+k+"</div><div class='te-po-v'>"+v+"</div>":"";};
   var h="<div class='te-po-head'>Found in "+trkEsc(r.file)+"</div><div class='te-po-grid'>";
-  h+=row("PO number",trkEsc(r.poNo||""));
-  h+=row("PO date",r.date?trkFmtDate(r.date):"");
+  h+=row("Invoice number",trkEsc(r.invNo||""));
+  h+=row(r.isInvoice?"Customer PO":"PO number",trkEsc(r.poNo||""));
+  h+=row(r.isInvoice?"Invoice date":"PO date",r.date?trkFmtDate(r.date):"");
   if(r.buyer)h+=row("Customer",trkEsc(r.buyer)+(p&&p.customer&&!trkPoSameName(r.buyer,p.customer)?" <span class='te-po-warn'>not this project's customer ("+trkEsc(p.customer)+")?</span>":""));
   if(r.total){
     h+=row("Total value","<b>"+trkEsc(trkPoMoney(r.total,cur))+"</b>"+
