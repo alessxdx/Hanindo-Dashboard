@@ -137,7 +137,7 @@ function trkIsDone(p){return !!(p&&p.done);}
    new one a stable hashed hue (same trick as the country colors). */
 var TRK_SOLUTIONS=["Custom","Posiva","Fire fighting","Automotive","Others"];
 /* headings shown as the company logo: one for light, one for dark theme */
-var TRK_SOL_LOGO={"Custom":"custom","Posiva":"posiva","Fire fighting":"citra-band","Automotive":"automotive-band"};
+var TRK_SOL_LOGO={"Custom":"custom","Posiva":"posiva","Fire fighting":"citra-fire-band","Automotive":"automotive-band"};
 /* logos with two lines or bars need more height to stay readable */
 var TRK_SOL_TALL={"Fire fighting":1,"Automotive":1};
 function trkSolLogo(x){
