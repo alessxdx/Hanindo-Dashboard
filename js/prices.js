@@ -12,6 +12,14 @@
    ============================================================ */
 var PX_SECS=["Printers","Spare parts","Accessories","Services"];
 var PX_SEC="",PX_CHECK=false,PX_SORT="name",PX_OPEN={},PX_ITEMS=[],PX_PO_TRY=false;
+/* CUSTOM ("") or Automotive: Automotive items come straight from the
+   Automotive purchase orders, one row per part number, under their supplier */
+var PX_KIND="";try{PX_KIND=localStorage.getItem("cpd_px_kind")===PO_AUTO?PO_AUTO:"";}catch(e){}
+/* PO lines that are not an item bought (a certificate, freight) */
+var PX_AUTO_SKIP=/form\s*e\b|certificate of origin|freight|shipping cost|insurance/i;
+/* a whole part number, letters and digits only: Automotive P/Ns carry
+   slashes that belong to the number ("91F/451", "0-11211002/25") */
+function pxPnKey(s){return String(s||"").replace(/[^a-z0-9]/gi,"").toLowerCase();}
 /* a PO older than this says nothing about today's price */
 var PX_PO_DAYS=365;
 
@@ -82,7 +90,7 @@ function pxLast(it){
 function pxPoIndex(){
   var ids={},by={},same={};
   Object.keys(PO_SAME).forEach(function(k){pxPns(k).forEach(function(a){same[a]=pxPns(PO_SAME[k])[0];});});
-  PO_LIST.forEach(function(p){if(p.date&&p.section!==PO_FIRE)ids[p._id]=p;});
+  PO_LIST.forEach(function(p){if(p.date&&p.section!==PO_FIRE&&p.section!==PO_AUTO)ids[p._id]=p;});
   PO_LINES.forEach(function(l){
     var p=ids[l.poId];
     if(!p||!l.pn||!(l.unitPrice>0))return;
@@ -96,17 +104,55 @@ function pxPoIndex(){
   });
   return by;
 }
-/* won sales lines by part number */
-function pxSoldIndex(){
+/* won sales lines by part number (keys: pxPns, or one whole-number key) */
+function pxSoldIndex(whole){
   var proj={},by={};
   (typeof PROJECTS!=="undefined"?PROJECTS:[]).forEach(function(p){if(p.status==="PO")proj[p._id]=p;});
   (typeof LINE_ITEMS!=="undefined"?LINE_ITEMS:[]).forEach(function(l){
     var p=proj[l.projectId];
     if(!p||!l.pn||!(l.unitPrice>0))return;
     var t=Date.parse(p.date)||0;
-    pxPns(l.pn).forEach(function(k){(by[k]=by[k]||[]).push({p:p,l:l,t:t});});
+    (whole?[pxPnKey(l.pn)]:pxPns(l.pn)).forEach(function(k){if(k)(by[k]=by[k]||[]).push({p:p,l:l,t:t});});
   });
   return by;
+}
+/* part numbers bought on Automotive POs */
+function pxAutoPns(){
+  var ids={},out={};
+  PO_LIST.forEach(function(p){if(p.section===PO_AUTO)ids[p._id]=1;});
+  PO_LINES.forEach(function(l){var k=pxPnKey(l.pn);if(k&&ids[l.poId])out[k]=1;});
+  return out;
+}
+/* Automotive: one item per part number (per description when there is
+   none) from the Automotive POs; the cost is what the newest PO paid */
+function pxBuildAuto(){
+  var ids={},by={},items=[];
+  PO_LIST.forEach(function(p){if(p.date&&p.section===PO_AUTO)ids[p._id]=p;});
+  PO_LINES.forEach(function(l){
+    var p=ids[l.poId];
+    if(!p||!(l.unitPrice>0)||PX_AUTO_SKIP.test(l.description))return;
+    var pk=pxPnKey(l.pn),k=pk||"d:"+pjNormName(l.description);
+    var it=by[k];
+    if(!it){it=by[k]={auto:true,pns:pk?[pk]:[],pnText:[],names:[],alt:[],costs:[],sells:[],group:"",pos:[],key:"a:"+k};items.push(it);}
+    if(l.pn&&it.pnText.indexOf(l.pn)===-1)it.pnText.push(l.pn);
+    if(l.description&&it.names.indexOf(l.description)===-1)it.names.push(l.description);
+    it.pos.push({p:p,l:l});
+  });
+  var soldBy=pxSoldIndex(true);
+  SPARES.forEach(function(s,i){
+    var it=by[pxPnKey(s.pn)];
+    if(it)it.sells.push({s:s,i:i,usd:pxUsd(s.price,s.currency)});
+  });
+  items.forEach(function(it){
+    it.last=pxLast(it);
+    it.prev=pxPrev(it);
+    it.check=false;
+    it.name=it.last.l.description||it.pnText[0]||"Item";
+    it.sec=it.band=it.last.p.vendor||"Other suppliers";
+    pxPrices(it,soldBy);
+    it.hay+=" "+it.pos.map(function(x){return x.p.poNumber+" "+(x.p.vendor||"");}).join(" ").toLowerCase();
+  });
+  return items;
 }
 /* the latest sale per customer, country and item name; sales on the same
    day at the same price (one PO split over sites) are added together */
@@ -149,7 +195,10 @@ function pxBuild(){
     it.costs.push({b:b,i:i,usd:pxUsd(b.price,b.currency),label:""});
     if(b.group&&!it.group)it.group=b.group;
   });
+  /* a customer price for an Automotive item is listed under Automotive */
+  var autoPn=PO_LOADED?pxAutoPns():{};
   SPARES.forEach(function(s,i){
+    if(autoPn[pxPnKey(s.pn)])return;
     var pns=pxPns(s.pn),it=find(pns,s.name)||add(pns,s.name);
     fill(it,pns,s.pn,s.name);
     it.sells.push({s:s,i:i,usd:pxUsd(s.price,s.currency)});
@@ -170,6 +219,12 @@ function pxBuild(){
       var known=it.costs.some(function(c){return c.b.currency===cur&&(pxSame(c.b.price,L.l.unitPrice)||(c.b.specialPrice&&pxSame(c.b.specialPrice,L.l.unitPrice)));});
       it.check=comparable&&!known&&trkDaysBetween(L.p.date,trkToday())<=PX_PO_DAYS;
     }
+    pxPrices(it,soldBy);
+  });
+  return items;
+}
+/* customer prices, last sales, margins and the search text of an item */
+function pxPrices(it,soldBy){
     it.sells.sort(function(a,b){return poAz(a.s.customer,b.s.customer);});
     it.sells.forEach(function(x){
       x.cost=pxCostFor(it,x.s.customer);
@@ -188,8 +243,6 @@ function pxBuild(){
       it.costs.map(function(c){return c.b.specialCustomer||"";}).join(" "),
       it.sells.map(function(x){return [x.s.customer,x.s.terms,x.s.note].join(" ");}).join(" "),
       it.sold.map(function(x){return [x.p.customer,x.p.country,x.sites.join(" "),x.label].join(" ");}).join(" ")].join(" ").toLowerCase();
-  });
-  return items;
 }
 /* the cost a customer's margin is worked out from: its special price when
    there is one, else the highest cost on file (never flatters the margin),
@@ -207,6 +260,11 @@ function pxCostFor(it,customer){
 
 /* ---------- page ---------- */
 function pxPickSort(v){PX_SORT=v;renderPrices();}
+function pxPickKind(v){
+  PX_KIND=v===PO_AUTO?PO_AUTO:"";PX_SEC="";PX_CHECK=false;
+  try{localStorage.setItem("cpd_px_kind",PX_KIND);}catch(e){}
+  renderPrices();
+}
 function pxPickSec(v){
   if(v==="check"){PX_CHECK=!PX_CHECK;PX_SEC="";}
   else{PX_SEC=v;PX_CHECK=false;}
@@ -281,13 +339,13 @@ function pxDetail(it,n){
       "<span class='px-d-val'>"+pxMoney(c.b.price,c.b.currency)+(c.b.specialPrice?"<span class='px-sub px-special'>"+pxMoney(c.b.specialPrice,c.b.currency)+" for "+trkEsc(c.b.specialCustomer||"special deal")+"</span>":"")+"</span>"+
       "<span class='nt-acts'>"+acts(c)+"</span></div>";
   }).join("");
-  else if(!it.costs.length)h+="<div class='px-d-none'>No cost saved. <button class='px-link' onclick='pxAddCost("+n+")'>Add the cost</button></div>";
+  else if(!it.costs.length&&!it.auto)h+="<div class='px-d-none'>No cost saved. <button class='px-link' onclick='pxAddCost("+n+")'>Add the cost</button></div>";
   if(L){
-    h+="<div class='px-d-row'><span class='px-d-main'>Last PO"+(merged&&merged.label?" ("+trkEsc(merged.label)+")":"")+"<span class='px-sub'><button class='px-link' onclick='pxOpenPo("+n+")'>"+trkEsc(L.p.poNumber||"Open PO")+"</button> &middot; "+trkFmtDate(L.p.date)+(L.p.office?" &middot; "+trkEsc(L.p.office):"")+" &middot; "+L.l.qty.toLocaleString()+" "+trkEsc(L.l.unit||"pcs")+"</span></span>"+
+    h+="<div class='px-d-row'><span class='px-d-main'>Last PO"+(merged&&merged.label?" ("+trkEsc(merged.label)+")":"")+"<span class='px-sub'><button class='px-link' onclick='pxOpenPo("+n+")'>"+trkEsc(L.p.poNumber||"Open PO")+"</button> &middot; "+trkFmtDate(L.p.date)+(it.auto?(L.p.vendor?" &middot; "+trkEsc(L.p.vendor):""):L.p.office?" &middot; "+trkEsc(L.p.office):"")+" &middot; "+L.l.qty.toLocaleString()+" "+trkEsc(L.l.unit||"pcs")+"</span></span>"+
       "<span class='px-d-val"+(it.check?" px-warn":"")+"'>"+pxMoney(L.l.unitPrice,L.p.currency)+"</span><span class='nt-acts'>"+(merged?acts(merged):"")+"</span></div>";
     if(it.prev){
       var P=it.prev;
-      h+="<div class='px-d-row'><span class='px-d-main'>Previous cost<span class='px-sub'><button class='px-link' onclick='pxOpenPo("+n+",true)'>"+trkEsc(P.p.poNumber||"Open PO")+"</button> &middot; "+trkFmtDate(P.p.date)+(P.p.office?" &middot; "+trkEsc(P.p.office):"")+" &middot; "+P.l.qty.toLocaleString()+" "+trkEsc(P.l.unit||"pcs")+"</span></span>"+
+      h+="<div class='px-d-row'><span class='px-d-main'>Previous cost<span class='px-sub'><button class='px-link' onclick='pxOpenPo("+n+",true)'>"+trkEsc(P.p.poNumber||"Open PO")+"</button> &middot; "+trkFmtDate(P.p.date)+(it.auto?"":P.p.office?" &middot; "+trkEsc(P.p.office):"")+" &middot; "+P.l.qty.toLocaleString()+" "+trkEsc(P.l.unit||"pcs")+"</span></span>"+
         "<span class='px-d-val'>"+pxMoney(P.l.unitPrice,P.p.currency)+"</span><span class='nt-acts'></span></div>";
     }
     if(it.check)h+="<div class='px-d-warn'>The last PO paid a different price than the saved cost"+(pxFollowWhy(it)?" (not changed by itself: "+pxFollowWhy(it)+")":"")+". "+
@@ -323,14 +381,15 @@ function renderPrices(bodyOnly){
     PX_PO_TRY=true;
     poLoad().then(function(){if(currentTab==="prices")renderPrices(true);}).catch(function(){});
   }
-  PX_ITEMS=pxBuild();
+  var auto=PX_KIND===PO_AUTO;
+  PX_ITEMS=auto?(PO_LOADED?pxBuildAuto():[]):pxBuild();
   var old=document.getElementById("px-search"),q=old?old.value:"";
   var words=q.toLowerCase().split(/\s+/).filter(Boolean);
   var found=PX_ITEMS.filter(function(it){return words.every(function(w){return it.hay.indexOf(w)>-1;});});
   var nCheck=found.filter(function(it){return it.check;}).length;
   /* nothing left to check (the last one was just accepted): show all again */
   if(PX_CHECK&&!PX_ITEMS.some(function(it){return it.check;})&&PO_LOADED)PX_CHECK=false;
-  var list=found.filter(function(it){return PX_CHECK?it.check:(!PX_SEC||it.sec===PX_SEC);});
+  var list=auto?found:found.filter(function(it){return PX_CHECK?it.check:(!PX_SEC||it.sec===PX_SEC);});
   var flat=PX_SORT!=="name";
   list.sort(function(a,b){
     if(flat){
@@ -355,15 +414,15 @@ function renderPrices(bodyOnly){
   var band=function(name,n){return "<tr class='buy-band2'><td colspan='6'><span class='buy-band2-name'>"+trkEsc(name)+"</span><span class='buy-band2-n'>"+n+" item"+(n===1?"":"s")+"</span></td></tr>";};
   var rows="";
   if(flat)rows=list.map(row).join("");
-  else PX_SECS.forEach(function(sec){
+  else (auto?found.map(function(it){return it.sec;}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort(poAz):PX_SECS).forEach(function(sec){
     var by={};
     list.forEach(function(it){if(it.sec===sec)(by[it.band]=by[it.band]||[]).push(it);});
     var other=function(b){return /^other/i.test(b)?1:0;};
     Object.keys(by).sort(function(a,b){return other(a)-other(b)||poAz(a,b);}).forEach(function(b){rows+=band(b,by[b].length)+by[b].map(row).join("");});
   });
-  if(!rows)rows="<tr><td colspan='6' class='empty'>"+(words.length?"Nothing matches that search.":"No prices yet.")+"</td></tr>";
+  if(!rows)rows="<tr><td colspan='6' class='empty'>"+(words.length?"Nothing matches that search.":auto&&!PO_LOADED?(PO_MISSING?"The purchase orders could not be loaded.":"Loading the purchase orders&hellip;"):"No prices yet.")+"</td></tr>";
   var chip=function(v,label,n,on,cls){return "<button class='trk-chip"+(cls||"")+(on?" active":"")+"' aria-pressed='"+on+"' onclick='pxPickSec(\""+v+"\")'>"+label+" <span class='trk-chip-n'>"+n+"</span></button>";};
-  var chips=chip("","All",found.length,!PX_SEC&&!PX_CHECK)+
+  var chips=auto?"":chip("","All",found.length,!PX_SEC&&!PX_CHECK)+
     PX_SECS.map(function(s){return chip(s,s,found.filter(function(it){return it.sec===s;}).length,PX_SEC===s&&!PX_CHECK);}).join("")+
     (nCheck||PX_CHECK?chip("check","Check cost",nCheck,PX_CHECK," trk-chip-stale"):"");
   var tbody=document.getElementById("px-tbody");
@@ -377,16 +436,21 @@ function renderPrices(bodyOnly){
   if(bgl)bgl.innerHTML=grps.map(function(g){return "<option value='"+trkEsc(g)+"'>";}).join("");
   var sortMenu=uiDropdown({key:"px-sort",onPick:"pxPickSort",cur:PX_SORT,opts:[
     {value:"name",label:"Grouped, A–Z"},{value:"low",label:"Cost: low to high"},{value:"high",label:"Cost: high to low"}]});
-  document.getElementById("content").innerHTML=
+  /* CUSTOM / Automotive, the same logo cards as the Purchase Orders page */
+  var kinds="<div class='po-secs px-secs'>"+[["","CUSTOM","custom"],[PO_AUTO,"Automotive","automotive"]].map(function(k){
+    var on=PX_KIND===k[0];
+    return "<button class='po-co"+(on?" on":"")+"' aria-pressed='"+on+"' onclick='pxPickKind(\""+k[0]+"\")'>"+poLogo(k[2],"")+"<span class='po-co-n'>"+k[1]+"</span></button>";
+  }).join("")+"</div>";
+  document.getElementById("content").innerHTML=kinds+
     "<div class='trk-bar buy-bar'>"+
       "<div class='trk-search'><span class='trk-search-ico'>&#128269;</span><input id='px-search' type='search' placeholder='Search item, part number or customer&hellip;' oninput='renderPrices(true)' value='"+trkEsc(q)+"' autocomplete='off'></div>"+
       sortMenu+
       "<button class='edit-btn px-add' onclick='pxAddSell(-1)'>+ Customer price</button>"+
     "</div>"+
-    "<div class='trk-chips px-chips' id='px-chips'>"+chips+"</div>"+
+    "<div class='trk-chips px-chips' id='px-chips'"+(auto?" hidden":"")+">"+chips+"</div>"+
     "<div class='po-table-wrap buy-table'><table class='po-table buy-list buy-simple px-list'><thead><tr><th>Item</th><th class='num'>Previous cost</th><th class='num'>Last PO</th><th class='num'>Selling price</th><th class='num'>Margin</th><th></th></tr></thead>"+
     "<tbody id='px-tbody'>"+rows+"</tbody></table></div>"+
-    "<div class='px-note'>Previous cost = the last PO price before the newest one; in grey when it never changed. The saved cost follows the newest PO. Margin = (selling price &minus; cost) &divide; selling price, in USD at today's rate. With several costs the highest one is used. Last sold = the latest won sale per customer in Customer Base. Delivery and duty are not taken off.</div>";
+    "<div class='px-note'>"+(auto?"Automotive costs come from the Automotive purchase orders, in each PO's own currency, grouped by supplier. Previous cost = the last PO price before the newest one; in grey when it never changed. Margin = (selling price &minus; cost) &divide; selling price, in USD at today's rate. Last sold = the latest won sale per customer in Customer Base, matched by part number. Delivery and duty are not taken off.":"Previous cost = the last PO price before the newest one; in grey when it never changed. The saved cost follows the newest PO. Margin = (selling price &minus; cost) &divide; selling price, in USD at today's rate. With several costs the highest one is used. Last sold = the latest won sale per customer in Customer Base. Delivery and duty are not taken off.")+"</div>";
   var inp=document.getElementById("px-search");
   /* not on touch screens: focusing would pop the keyboard up on every visit */
   if(inp&&!matchMedia("(pointer:coarse)").matches){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}
