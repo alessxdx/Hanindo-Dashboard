@@ -176,7 +176,7 @@ function poSyncToolbar(){
   var btn=document.querySelector("#toolbar .btn-add");
   if(!btn||currentTab!=="po")return;
   if(typeof TRK_BTN_HTML!=="undefined"&&TRK_BTN_HTML===null)TRK_BTN_HTML=btn.innerHTML;
-  btn.style.display="";
+  btn.style.display=poIsFire()?"":"none"; /* POs are imported, not typed in */
   if(typeof TRK_BTN_HTML==="string")btn.innerHTML=TRK_BTN_HTML.replace("Add entry",poIsFire()?"Add expenses":"Add PO");
 }
 /* spend, printers (not parts) and how many printer models in a set of POs */
@@ -314,7 +314,7 @@ function renderPOs(){
         var on=PO_FOFFICE===o,c=PO_COS[o];
         return "<button class='po-co"+(on?" on":"")+"' title='"+c[1]+", "+o+"' aria-pressed='"+on+"' onclick='poPickOffice(\""+(on?"":o)+"\")'>"+poLogo(c[0],c[1]+", "+o)+"</button>";
       }).join("")+"</div>");
-  var add="<button class='btn-add po-add' onclick='openModal()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' style='width:13px;height:13px'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg> "+(fire?"Add expenses":"Add PO")+"</button>";
+  var add=!fire?"":"<button class='btn-add po-add' onclick='openModal()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' style='width:13px;height:13px'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg> "+(fire?"Add expenses":"Add PO")+"</button>";
   var seg="<div class='po-seg'>"+[["list",fire?"List":"Orders"],["models",fire?"By group":"By model"]].map(function(v){
     return "<button class='po-seg-btn"+(PO_VIEW===v[0]?" active":"")+"' onclick='poSetView(\""+v[0]+"\")'>"+v[1]+"</button>";
   }).join("")+"</div>";
@@ -326,10 +326,12 @@ function renderPOs(){
         "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><circle cx='11' cy='11' r='7'/><path d='M20 20l-4-4'/></svg>"+
         "<input id='po-search' placeholder='"+(fire?"Search item or supplier":"Search PO no., model or P/N")+"' value='"+trkEsc(PO_SEARCH)+"' oninput='poSearchInput(this.value)'>"+
       "</label>"+
-      uiDropdown({key:"po-year",onPick:"poPickYear",cur:PO_FYEAR,opts:[{value:"",label:"All years"}].concat(years.map(function(y){
-        return {value:y,label:y};
-      }))})+
-    "</div>"+add+"</div>"+
+    "</div>"+
+    /* years as always-visible buttons, not hidden in a menu */
+    "<div class='po-seg po-years' role='group' aria-label='Year'>"+[["","All years"]].concat(years.map(function(y){return [y,y];})).map(function(y){
+      var on=PO_FYEAR===y[0];
+      return "<button class='po-seg-btn"+(on?" active":"")+"' aria-pressed='"+on+"' onclick='poPickYear(\""+y[0]+"\")'>"+y[1]+"</button>";
+    }).join("")+"</div>"+add+"</div>"+
     /* the page opens on this year: a search says when older years match too */
     (more>0?"<button class='po-more' onclick='poPickYear(\"\")'>"+more+" more in other years &middot; <u>search all years</u></button>":"");
 
