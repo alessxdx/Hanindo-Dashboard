@@ -1720,6 +1720,8 @@ function trkInitProjectSuggests(){
   trkSuggestInit("tp-customer",function(){return trkComboValues("customer");});
   trkSuggestInit("tp-country",function(){return trkComboValues("country");});
   trkSuggestInit("tp-solution",trkSolutionValues);
+  var solEl=document.getElementById("tp-solution");
+  if(!solEl._prodVis){solEl._prodVis=1;solEl.addEventListener("input",trkSyncProductsVis);solEl.addEventListener("change",trkSyncProductsVis);}
   trkSuggestInit("tp-product",function(){
     /* Vocabulary = the master model list PLUS products free-typed on any
        tracker project (qty prefixes like "79× " stripped), minus what's
@@ -1828,6 +1830,14 @@ function trkSetKind(k){
     ?"e.g. Office renovation — contractor updates"
     :"e.g. Biman — 50× TK180 — boarding pass printers";
   if(other)trkSyncPaymentVis("Other"); /* payment row is Won-only */
+  trkSyncProductsVis();
+}
+/* Fire fighting projects have no printer models — hide Products of interest */
+function trkSyncProductsVis(){
+  var g=document.getElementById("tp-products-group");
+  if(!g)return;
+  var fire=/^\s*fire\s*fight/i.test(document.getElementById("tp-solution").value);
+  g.style.display=(TRK_KIND==="Other"||fire)?"none":"";
 }
 /* ===== extra contacts ===== */
 var TRK_XC=[];
@@ -1935,6 +1945,7 @@ function trkEditProject(){
   document.getElementById("tp-customer").value=p.customer;
   document.getElementById("tp-country").value=p.country;
   document.getElementById("tp-solution").value=p.solution||"";
+  trkSyncProductsVis();
   TRK_PROD=(p.products||[]).slice();trkRenderProducts();
   /* if the stored name matches the composed format, keep it in sync
      with later customer/product edits; a custom name stays untouched */
