@@ -1382,7 +1382,7 @@ function poSummaryHtml(list){
   var title=(auto?"Items":"Printers")+" bought "+(PO_FYEAR?"in "+PO_FYEAR:"in all years")+(PO_FOFFICE?" &middot; "+trkEsc(PO_FOFFICE):"");
   var head="<button class='po-sum-head' aria-expanded='"+PO_SUM_OPEN+"' onclick='poSumToggle()'>"+
     "<span class='po-sum-title'>"+title+"</span>"+
-    "<span class='po-sum-figs'><span><b>"+u.toLocaleString()+"</b> units</span><span class='po-cur-row'><b>"+poCurHtml(s)+"</b> spent</span></span>"+
+    "<span class='po-sum-figs'><span><b>"+u.toLocaleString()+"</b> units</span></span>"+
     "<span class='po-sum-chev' aria-hidden='true'>"+(PO_SUM_OPEN?"Hide":"Show")+"</span></button>";
   if(!PO_SUM_OPEN)return "<div class='po-sum closed'>"+head+"</div>";
   var shown=PO_SUM_ALL?fams:fams.slice(0,PO_SUM_SHOW);
