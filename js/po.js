@@ -176,8 +176,7 @@ function poSyncToolbar(){
   var btn=document.querySelector("#toolbar .btn-add");
   if(!btn||currentTab!=="po")return;
   if(typeof TRK_BTN_HTML!=="undefined"&&TRK_BTN_HTML===null)TRK_BTN_HTML=btn.innerHTML;
-  btn.style.display=poIsFire()?"":"none"; /* POs are imported, not typed in */
-  if(typeof TRK_BTN_HTML==="string")btn.innerHTML=TRK_BTN_HTML.replace("Add entry",poIsFire()?"Add expenses":"Add PO");
+  btn.style.display="none"; /* POs and expense sheets are imported, not typed in */
 }
 /* spend, printers (not parts) and how many printer models in a set of POs */
 function poSums(list){
@@ -314,7 +313,7 @@ function renderPOs(){
         var on=PO_FOFFICE===o,c=PO_COS[o];
         return "<button class='po-co"+(on?" on":"")+"' title='"+c[1]+", "+o+"' aria-pressed='"+on+"' onclick='poPickOffice(\""+(on?"":o)+"\")'>"+poLogo(c[0],c[1]+", "+o)+"</button>";
       }).join("")+"</div>");
-  var add=!fire?"":"<button class='btn-add po-add' onclick='openModal()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' style='width:13px;height:13px'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg> "+(fire?"Add expenses":"Add PO")+"</button>";
+  var add=""; /* no add button: POs and expenses are imported */
   var seg="<div class='po-seg'>"+[["list",fire?"List":"Orders"],["models",fire?"By group":"By model"]].map(function(v){
     return "<button class='po-seg-btn"+(PO_VIEW===v[0]?" active":"")+"' onclick='poSetView(\""+v[0]+"\")'>"+v[1]+"</button>";
   }).join("")+"</div>";
@@ -530,8 +529,8 @@ function poMonthLabel(p){
   return (PO_MONTHS_FULL[mi]||"")+" "+d.slice(0,4);
 }
 function poEmptyHtml(){
-  if(poIsFire())return "<div class='empty'>"+(PO_SEARCH||PO_FYEAR?"No expense sheets match this filter.":"No fire fighting expenses yet. Click <strong>+ Add expenses</strong>.")+"</div>";
-  return "<div class='empty'>"+(PO_LIST.some(poInSec)?"No purchase orders match this filter.":"No "+(PO_SECTION===PO_AUTO?"Automotive ":"")+"purchase orders yet. Click <strong>+ Add PO</strong> and drop the PO PDF — the form fills itself.")+"</div>";
+  if(poIsFire())return "<div class='empty'>"+(PO_SEARCH||PO_FYEAR?"No expense sheets match this filter.":"No fire fighting expenses yet.")+"</div>";
+  return "<div class='empty'>"+(PO_LIST.some(poInSec)?"No purchase orders match this filter.":"No "+(PO_SECTION===PO_AUTO?"Automotive ":"")+"purchase orders yet.")+"</div>";
 }
 
 /* ===== "By model" — what was bought of each model, and at what price =====
