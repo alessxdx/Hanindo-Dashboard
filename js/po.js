@@ -483,7 +483,7 @@ function poPanelHtml(p){
     poPanelStatusHtml(p)+
     (lines.length?"<div class='po-panel-sec'>"+lines.length+" line"+(lines.length===1?"":"s")+"</div>"+lineRows:"")+
     (atts?"<div class='po-panel-sec'>Files</div><div class='trk-tl-atts'>"+atts+"</div>":"")+
-    (p.notes?"<div class='po-panel-sec'>Note</div><div class='po-panel-note'>"+trkEsc(p.notes)+"</div>":"")+
+    (p.notes?"<div class='po-panel-sec'>Note</div><div class='po-panel-note txt-lines'>"+trkLines(p.notes)+"</div>":"")+
     "<div class='po-panel-acts'><button class='btn-save' onclick='poEdit(\""+p._id+"\")'>Edit PO</button></div>"+
   "</aside>";
 }
@@ -1157,7 +1157,7 @@ function poFirePanelHtml(p){
     poFireChartsHtml(lines,cur)+
     (lines.length?"<div class='exp-sec'>"+lines.length+" item"+(lines.length===1?"":"s")+"</div>"+body:"")+
     (atts?"<div class='po-panel-sec'>Files</div><div class='trk-tl-atts'>"+atts+"</div>":"")+
-    (p.notes?"<div class='po-panel-sec'>Note</div><div class='po-panel-note'>"+trkEsc(p.notes)+"</div>":"")+
+    (p.notes?"<div class='po-panel-sec'>Note</div><div class='po-panel-note txt-lines'>"+trkLines(p.notes)+"</div>":"")+
     "<div class='po-panel-acts'><button class='btn-save' onclick='poEdit(\""+p._id+"\")'>Edit</button></div>"+
   "</aside>";
 }
