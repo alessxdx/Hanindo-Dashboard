@@ -246,7 +246,7 @@ function poRenderStats(){
   un.forEach(function(p){unUsd+=poUsd(p.total,p.currency)||0;});
   var can=un.length||PO_FPAY;
   el.innerHTML=
-    "<div class='stat po-stat cb-stat-rev'><div class='stat-label'>"+(PO_FYEAR?"Spend in "+PO_FYEAR:"Total spend")+"</div><div class='stat-value po-stat-amts'>"+poSpendHtml(all)+"</div><div class='stat-sub'>"+(poSpendCurs(all).some(function(c){return c.cur!=="USD";})?"&asymp; "+poUsdTxt(s.spend)+" USD in total &middot; ":"")+vs(s.spend,prev&&prev.spend,all.length+" PO"+(all.length===1?"":"s"))+"</div></div>"+
+    "<div class='stat po-stat cb-stat-rev'><div class='stat-label'>"+(PO_FYEAR?"Spend in "+PO_FYEAR:"Spend &middot; all years")+"</div><div class='stat-value po-stat-amts'>"+poSpendHtml(all)+"</div><div class='stat-sub'>"+(poSpendCurs(all).some(function(c){return c.cur!=="USD";})?"&asymp; "+poUsdTxt(s.spend)+" USD in total &middot; ":"")+vs(s.spend,prev&&prev.spend,all.length+" PO"+(all.length===1?"":"s"))+"</div></div>"+
     (!PO_SHOW_PAY?"":"<div class='stat po-stat"+(can?" po-stat-btn":"")+(PO_FPAY?" on":"")+"'"+(can?" role='button' tabindex='0' aria-pressed='"+PO_FPAY+"' onclick='poToggleUnpaid()' onkeydown='if(event.key===\"Enter\"||event.key===\" \"){event.preventDefault();poToggleUnpaid();}'":"")+">"+
       "<div class='stat-label'>Unpaid</div><div class='stat-value'>"+(un.length?un.length+" PO"+(un.length===1?"":"s"):"None")+"</div>"+
       "<div class='stat-sub'>"+(PO_FPAY?"Showing only these &middot; <u>show all</u>":un.length?poUsdTxt(unUsd)+" of POs &middot; <u>show them</u>":"of those with an invoice recorded")+"</div></div>");
@@ -1113,7 +1113,7 @@ function poFireStats(el,list){
   var scope=PO_FYEAR?PO_FYEAR:"all years";
   el.innerHTML=
     "<div class='stat'><div class='stat-label'>Expense sheets</div><div class='stat-value'>"+list.length+"</div><div class='stat-sub'>"+scope+"</div></div>"+
-    "<div class='stat'><div class='stat-label'>Total spent</div><div class='stat-value'>"+poFmtMoney(total,"IDR")+"</div><div class='stat-sub'>"+(typeof fxUsdText==="function"&&total?fxUsdText(total,"IDR"):"incl. VAT and delivery")+"</div></div>"+
+    "<div class='stat'><div class='stat-label'>"+(PO_FYEAR?"Spent in "+PO_FYEAR:"Spent &middot; all years")+"</div><div class='stat-value'>"+poFmtMoney(total,"IDR")+"</div><div class='stat-sub'>"+(typeof fxUsdText==="function"&&total?fxUsdText(total,"IDR"):"incl. VAT and delivery")+"</div></div>"+
     "<div class='stat'><div class='stat-label'>Items bought</div><div class='stat-value'>"+items+"</div><div class='stat-sub'>delivery "+poFmtMoney(dlv,"IDR")+"</div></div>"+
     "<div class='stat'><div class='stat-label'>Suppliers</div><div class='stat-value'>"+Object.keys(sup).length+"</div><div class='stat-sub'>across all sheets</div></div>";
 }
