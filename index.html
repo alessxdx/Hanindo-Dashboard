@@ -23,7 +23,7 @@
    while after an edit). Anywhere else it is APP_VERSION, so files cache
    normally and change only when a deploy bumps the constant.
    BUMP APP_VERSION WHEN DEPLOYING, or returning visitors keep the old JS. */
-var APP_VERSION = "2026-12-01.8";
+var APP_VERSION = "2026-12-01.9";
 var ASSET_V=(location.hostname==="localhost"||location.hostname==="127.0.0.1"||location.protocol==="file:")
   ?Date.now():APP_VERSION;
 document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
@@ -380,12 +380,11 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
   <div class="modal modal-wide">
     <div class="modal-title" id="po-modal-title">Add purchase order</div>
     <div class="form-grid">
-      <div class="form-group form-full" id="po-drop"><label>PO document(s) <span style="font-size:10px;color:#aaa;font-weight:400">(drop the PDF here &mdash; one PDF fills this form; several PDFs create one PO each)</span></label>
+      <div class="form-group form-full" id="po-drop"><label>PO document(s)</label>
         <input id="po-files" type="file" multiple accept=".pdf,.xls,.xlsx,.png,.jpg,.jpeg" onchange="poAddFiles()" class="att-file-input">
         <div class="att-list" id="po-att-list"></div>
         <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
-          <button type="button" class="att-add" onclick="document.getElementById('po-files').click()">&#43; Add file &mdash; or drag &amp; drop</button>
-          <button type="button" class="att-add" onclick="poFillFromPdf()">&#9889; Fill / import from PDF</button>
+          <button type="button" class="att-add" onclick="document.getElementById('po-files').click()">&#43; Add file</button>
         </div>
         <span class="form-hint" id="po-parse-status"></span>
       </div>
