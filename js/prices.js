@@ -389,7 +389,10 @@ function renderPrices(bodyOnly){
   var nCheck=found.filter(function(it){return it.check;}).length;
   /* nothing left to check (the last one was just accepted): show all again */
   if(PX_CHECK&&!PX_ITEMS.some(function(it){return it.check;})&&PO_LOADED)PX_CHECK=false;
-  var list=auto?found:found.filter(function(it){return PX_CHECK?it.check:(!PX_SEC||it.sec===PX_SEC);});
+  /* Automotive: the chips are the suppliers */
+  var secs=auto?found.map(function(it){return it.sec;}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort(poAz):PX_SECS;
+  if(auto&&PX_SEC&&secs.indexOf(PX_SEC)===-1&&!words.length)PX_SEC="";
+  var list=found.filter(function(it){return PX_CHECK?it.check:(!PX_SEC||it.sec===PX_SEC);});
   var flat=PX_SORT!=="name";
   list.sort(function(a,b){
     if(flat){
@@ -414,16 +417,16 @@ function renderPrices(bodyOnly){
   var band=function(name,n){return "<tr class='buy-band2'><td colspan='6'><span class='buy-band2-name'>"+trkEsc(name)+"</span><span class='buy-band2-n'>"+n+" item"+(n===1?"":"s")+"</span></td></tr>";};
   var rows="";
   if(flat)rows=list.map(row).join("");
-  else (auto?found.map(function(it){return it.sec;}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort(poAz):PX_SECS).forEach(function(sec){
+  else secs.forEach(function(sec){
     var by={};
     list.forEach(function(it){if(it.sec===sec)(by[it.band]=by[it.band]||[]).push(it);});
     var other=function(b){return /^other/i.test(b)?1:0;};
     Object.keys(by).sort(function(a,b){return other(a)-other(b)||poAz(a,b);}).forEach(function(b){rows+=band(b,by[b].length)+by[b].map(row).join("");});
   });
   if(!rows)rows="<tr><td colspan='6' class='empty'>"+(words.length?"Nothing matches that search.":auto&&!PO_LOADED?(PO_MISSING?"The purchase orders could not be loaded.":"Loading the purchase orders&hellip;"):"No prices yet.")+"</td></tr>";
-  var chip=function(v,label,n,on,cls){return "<button class='trk-chip"+(cls||"")+(on?" active":"")+"' aria-pressed='"+on+"' onclick='pxPickSec(\""+v+"\")'>"+label+" <span class='trk-chip-n'>"+n+"</span></button>";};
-  var chips=auto?"":chip("","All",found.length,!PX_SEC&&!PX_CHECK)+
-    PX_SECS.map(function(s){return chip(s,s,found.filter(function(it){return it.sec===s;}).length,PX_SEC===s&&!PX_CHECK);}).join("")+
+  var chip=function(v,label,n,on,cls){return "<button class='trk-chip"+(cls||"")+(on?" active":"")+"' aria-pressed='"+on+"' onclick='pxPickSec(\""+trkEsc(v)+"\")'>"+trkEsc(label)+" <span class='trk-chip-n'>"+n+"</span></button>";};
+  var chips=chip("","All",found.length,!PX_SEC&&!PX_CHECK)+
+    secs.map(function(s){return chip(s,s,found.filter(function(it){return it.sec===s;}).length,PX_SEC===s&&!PX_CHECK);}).join("")+
     (nCheck||PX_CHECK?chip("check","Check cost",nCheck,PX_CHECK," trk-chip-stale"):"");
   var tbody=document.getElementById("px-tbody");
   if(bodyOnly&&tbody){
@@ -447,7 +450,7 @@ function renderPrices(bodyOnly){
       sortMenu+
       "<button class='edit-btn px-add' onclick='pxAddSell(-1)'>+ Customer price</button>"+
     "</div>"+
-    "<div class='trk-chips px-chips' id='px-chips'"+(auto?" hidden":"")+">"+chips+"</div>"+
+    "<div class='trk-chips px-chips' id='px-chips'>"+chips+"</div>"+
     "<div class='po-table-wrap buy-table'><table class='po-table buy-list buy-simple px-list'><thead><tr><th>Item</th><th class='num'>Previous cost</th><th class='num'>Last PO</th><th class='num'>Selling price</th><th class='num'>Margin</th><th></th></tr></thead>"+
     "<tbody id='px-tbody'>"+rows+"</tbody></table></div>"+
     "<div class='px-note'>"+(auto?"Automotive costs come from the Automotive purchase orders, in each PO's own currency, grouped by supplier. Previous cost = the last PO price before the newest one; in grey when it never changed. Margin = (selling price &minus; cost) &divide; selling price, in USD at today's rate. Last sold = the latest won sale per customer in Customer Base, matched by part number. Delivery and duty are not taken off.":"Previous cost = the last PO price before the newest one; in grey when it never changed. The saved cost follows the newest PO. Margin = (selling price &minus; cost) &divide; selling price, in USD at today's rate. With several costs the highest one is used. Last sold = the latest won sale per customer in Customer Base. Delivery and duty are not taken off.")+"</div>";
