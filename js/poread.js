@@ -271,6 +271,13 @@ async function poReadPdf(file){
   res.isInvoice=!!res.invNo||/^\s*(?:tax\s*|commercial\s*|proforma\s*)?invoice\b|^\s*faktur\b/im.test(head)||/^(?:IV\d|INV)/i.test(file.name)||/invoice/i.test(file.name);
   if(res.isInvoice&&/^\s*purchase\s*order\b/im.test(head)&&!res.invNo)res.isInvoice=false;
   if(res.isInvoice&&!res.invNo&&fileInv&&/^(?:INV|IV)/i.test(file.name))res.invNo=fileInv[1].replace(/[.\-\/]+$/,"");
+  /* a quotation (Surat Penawaran) is not a PO: its "No." is the quotation number */
+  res.isQuote=!res.isInvoice&&!/purchase\s*order/i.test(head)&&(/\b(quotation|penawaran|price\s*offer|sales\s*quote)\b/i.test(head)||/quotation|penawaran|\bquote\b/i.test(file.name));
+  if(res.isQuote){
+    var qn=head.match(/\b(?:No|Ref(?:erence)?(?:\s*No)?|Nomor)\.?\s*:\s*([A-Z0-9][\w\-\/.]*\d[\w\-\/.]*)/i);
+    res.quoteNo=(qn?qn[1]:res.poNo||"").replace(/[.\-\/]+$/,"");
+    delete res.poNo;res.looksPO=false;
+  }
   /* date */
   of("date").some(function(L){var d=poDate(poValue(R,L,labels,1).join(" "),us);if(d){res.date=d;return true;}});
   of("deliv").some(function(L){var d=poDate(poValue(R,L,labels,2).join(" "),us);if(d){res.deliveryDate=d;return true;}});
@@ -333,10 +340,13 @@ async function poReadPdf(file){
   if(!res.currency){
     /* the code used most in the document */
     var cnt={};
-    (all.match(/\b(IDR|USD|SGD|RMB|CNY|EUR|MYR|PHP|AUD)\b|Rp\.?\s?\d|S\$|US\$|€/g)||[]).forEach(function(x){var c=poCurOf(x);if(c)cnt[c]=(cnt[c]||0)+1;});
+    /* "(Rp)" column headings and "... rupiah" amounts in words count too */
+    (all.match(/\b(IDR|USD|SGD|RMB|CNY|EUR|MYR|PHP|AUD)\b|Rp\.?\s?\d|\bRp\b|rupiah|S\$|US\$|€/gi)||[]).forEach(function(x){var c=poCurOf(x);if(c)cnt[c]=(cnt[c]||0)+1;});
     var top=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a];})[0];
     if(top)res.currency=top;
   }
+  /* an Indonesian document (PPN tax, "Terbilang" amount in words) is in rupiah */
+  if(!res.currency&&/\bPPN\b|\bTerbilang\b|\bPenawaran\b/i.test(all))res.currency="IDR";
 
   /* payment terms + schedule */
   of("pay").some(function(L){
@@ -403,7 +413,7 @@ async function poReadPdf(file){
     }
   }
   if(res.contact&&!res.contact.name&&!res.contact.email)delete res.contact;
-  res.found=!!(res.total||res.poNo||res.invNo||res.payTerms);
+  res.found=!!(res.total||res.poNo||res.quoteNo||res.invNo||res.payTerms);
   return res;
 }
 
@@ -445,6 +455,7 @@ function trkPoTermsInSchedule(r){return !!(r.paySchedule&&r.payTerms&&/%/.test(r
 /* the text that goes in the update's details */
 function trkPoSummary(r){
   var L=[];
+  if(r.quoteNo)L.push("Quotation number: "+r.quoteNo);
   if(r.invNo)L.push("Invoice number: "+r.invNo);
   if(r.poNo)L.push(r.isInvoice?"Customer PO: "+r.poNo:"PO number: "+r.poNo);
   if(r.date)L.push((r.isInvoice?"Invoice date: ":"PO date: ")+trkFmtDate(r.date));
@@ -459,8 +470,8 @@ function trkPoSummary(r){
 /* only empty fields (or ones this filled before) are filled */
 function trkPoFill(r){
   var ty=document.getElementById("te-type");
-  if(ty&&(ty.value==="Note"||(ty.value==="Purchase order"&&TRK_PO_AUTO.type))&&(r.isInvoice||r.looksPO||r.total)){
-    var nty=r.isInvoice?"Invoice":"Purchase order";
+  if(ty&&(ty.value==="Note"||((ty.value==="Purchase order"||ty.value==="Quotation")&&TRK_PO_AUTO.type))&&(r.isInvoice||r.looksPO||r.isQuote||r.total)){
+    var nty=r.isInvoice?"Invoice":r.isQuote?"Quotation":"Purchase order";
     if(ty.value!==nty){ty.value=nty;TRK_PO_AUTO.type=nty;if(typeof trkSyncEntryPaymentVis==="function")trkSyncEntryPaymentVis();}
   }
   /* the update is dated like the PO (not in the future, not years back) */
@@ -468,7 +479,8 @@ function trkPoFill(r){
   if(de&&r.date&&r.date<=td&&(Date.parse(td)-Date.parse(r.date))/864e5<120&&(de.value===td||de.value===TRK_PO_AUTO.date)){de.value=r.date;TRK_PO_AUTO.date=r.date;}
   var t=document.getElementById("te-title"),d=document.getElementById("te-details");
   var inv=r.isInvoice||(ty&&ty.value==="Invoice");
-  var nt=inv?(r.invNo?"Invoice "+r.invNo:"Invoice"):(r.poNo?"PO "+r.poNo:"Purchase order"),nd=trkPoSummary(r);
+  var quote=!inv&&(r.isQuote||(ty&&ty.value==="Quotation"));
+  var nt=inv?(r.invNo?"Invoice "+r.invNo:"Invoice"):quote?(r.quoteNo?"Quotation "+r.quoteNo:"Quotation"):(r.poNo?"PO "+r.poNo:"Purchase order"),nd=trkPoSummary(r);
   if(t&&(!t.value.trim()||t.value===TRK_PO_AUTO.title)){t.value=nt;TRK_PO_AUTO.title=nt;}
   if(d&&(!d.value.trim()||d.value===TRK_PO_AUTO.details)){d.value=nd;TRK_PO_AUTO.details=nd;}
 }
@@ -489,6 +501,7 @@ function trkPoShow(){
   var row=function(k,v){return v?"<div class='te-po-k'>"+k+"</div><div class='te-po-v'>"+v+"</div>":"";};
   var h="<div class='te-po-head'>Found in "+trkEsc(r.file)+"</div><div class='te-po-grid'>";
   h+=row("Invoice number",trkEsc(r.invNo||""));
+  h+=row("Quotation number",trkEsc(r.quoteNo||""));
   h+=row(r.isInvoice?"Customer PO":"PO number",trkEsc(r.poNo||""));
   h+=row(r.isInvoice?"Invoice date":"PO date",r.date?trkFmtDate(r.date):"");
   if(r.buyer)h+=row("Customer",trkEsc(r.buyer)+(p&&p.customer&&!trkPoSameName(r.buyer,p.customer)?" <span class='te-po-warn'>not this project's customer ("+trkEsc(p.customer)+")?</span>":""));
