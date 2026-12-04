@@ -70,6 +70,16 @@ function mdUnitPriceDisplay(m){
 /* print heads, cutters and boards: shown in their own rows under the
    printers, never counted as printers */
 var MD_SPARE_RE=/\bTPH\b|print ?head|cutter|main ?board/i;
+/* Print heads and boards are always spares. "Cutter" is in many printer
+   model names ("TK180 Metal Cutter", "Non Cutter", "Autocutter"), so a cutter
+   line is a spare only when it is not typed as a printer, and a "non cutter"
+   accessory (bag tag holder) is not a cutter at all. */
+function mdIsSpare(li){
+  var n=li.name||"";
+  if(/\bTPH\b|print ?head|main ?board/i.test(n))return true;
+  if(!/cutter/i.test(n)||/non[\s-]?cutter/i.test(n))return false;
+  return li.type!=="printer";
+}
 function mdRollup(txs,projs){
   var models={},spares={},revenue={},pipeline={},approx=false;
   txs.forEach(function(tx){
@@ -95,14 +105,14 @@ function mdRollup(txs,projs){
     }
   });
   (projs||[]).forEach(function(p){
-    LINE_ITEMS.filter(function(li){return li.projectId===p._id&&li.qty>0&&MD_SPARE_RE.test(li.name);}).forEach(function(li){
+    LINE_ITEMS.filter(function(li){return li.projectId===p._id&&li.qty>0&&mdIsSpare(li);}).forEach(function(li){
       var m=spares[li.name]||(spares[li.name]={po:0,quote:0,lost:0});
       if(p.status==="PO")m.po+=li.qty;
       else if(p.status==="Quotation")m.quote+=li.qty;
       else m.lost+=li.qty;
       mdAddPrice(m,p.currency,li.qty,li.unitPrice);
     });
-    LINE_ITEMS.filter(function(li){return li.projectId===p._id&&li.type==="printer"&&li.qty>0&&!MD_SPARE_RE.test(li.name);}).forEach(function(li){
+    LINE_ITEMS.filter(function(li){return li.projectId===p._id&&li.type==="printer"&&li.qty>0&&!mdIsSpare(li);}).forEach(function(li){
       var m=models[li.name]||(models[li.name]={po:0,quote:0,lost:0});
       if(p.status==="PO")m.po+=li.qty;
       else if(p.status==="Quotation")m.quote+=li.qty;
