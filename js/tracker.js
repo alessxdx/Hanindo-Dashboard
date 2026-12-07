@@ -67,8 +67,9 @@ function trkTableHtml(rows){
   var td=function(c,tag){return "<"+tag+(amt(c)?" class='num'":"")+">"+fmtInline(trkEsc(c))+"</"+tag+">";};
   return "<div class='txt-tbl-wrap'><table class='txt-tbl'><thead><tr>"+cells[0].map(function(c){return td(c,"th");}).join("")+"</tr></thead><tbody>"+
     cells.slice(1).map(function(r){
-      /* a total row ("|  | **TOTAL** | 1,000 |"): the label spans the empty cells before it */
-      if(r.length>2&&!r[0]&&/^\*\*.*\*\*$/.test(r[1]))return "<tr class='tot'><td colspan='"+(r.length-1)+"'>"+fmtInline(trkEsc(r[1]))+"</td>"+td(r[r.length-1],"td")+"</tr>";
+      /* a total row ("|  | **TOTAL** | 1,000 |"): the bold label spans the empty cells before it */
+      var k=0;while(k<r.length-1&&!r[k])k++;
+      if(k>0&&k<r.length-1&&/^\*\*.*\*\*$/.test(r[k]))return "<tr class='tot'><td colspan='"+(k+1)+"'>"+fmtInline(trkEsc(r[k]))+"</td>"+r.slice(k+1).map(function(c){return td(c,"td");}).join("")+"</tr>";
       return "<tr>"+r.map(function(c){return td(c,"td");}).join("")+"</tr>";
     }).join("")+"</tbody></table></div>";
 }
