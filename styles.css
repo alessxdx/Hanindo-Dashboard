@@ -1175,6 +1175,9 @@ details.others-sec:not([open]) > summary{border-bottom:none}
 .txt-tbl .sub{color:var(--text-muted);font-size:.9em;margin-left:.5em;white-space:nowrap}
 .txt-tbl td.in{text-align:left;white-space:normal}
 .txt-tbl tbody tr:last-child td{border-bottom:1.5px solid var(--tbl-line,#7d8592)}
+.txt-tbl-wrap.fold:not(.open) tbody tr.more{display:none}
+.txt-tbl-more{display:block;margin:4px 0 0;padding:2px 0;border:0;background:none;color:var(--accent,#2563eb);font:inherit;font-size:.82em;font-weight:600;cursor:pointer}
+.txt-tbl-more:hover{text-decoration:underline}
 .txt-li{display:flex;align-items:baseline;gap:var(--li-gap);margin-left:var(--li-in)}
 .txt-li>.txt-mk{flex:none;min-width:var(--li-mk)}
 .txt-li>span:last-child{min-width:0;flex:1}

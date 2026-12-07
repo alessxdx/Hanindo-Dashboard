@@ -45,10 +45,13 @@ function loadReaders(extra) {
 function fakeCells(rows) {
   const H = 10, GAP = 14;
   const out = { rows: [], chars: 0 };
+  let page = 1, extra = 0;
   rows.forEach((row, ri) => {
     if (row === null) return; /* null = an empty line (a gap) */
+    /* "\f" = a new page: the next rows go on page 2, well below the last one */
+    if (row === "\f") { page++; extra += 120; return; }
     let list = typeof row === "string" ? [[40, row]] : row;
-    let y = 40 + ri * GAP;
+    let y = 40 + ri * GAP + extra;
     /* a last element { dy } moves the row up or down, for lines closer than usual */
     const last = list[list.length - 1];
     if (last && !Array.isArray(last) && typeof last === "object") { y += last.dy; list = list.slice(0, -1); }
@@ -57,7 +60,7 @@ function fakeCells(rows) {
       const x1 = x + text.length * H * 0.5;
       return { x0: x, x1, text, h: H, y, row: out.rows.length, parts: [{ x0: x, x1, s: text }] };
     });
-    out.rows.push({ y, h: H, cells, text: cells.map((c) => c.text).join("  ") });
+    out.rows.push({ y, h: H, page, cells, text: cells.map((c) => c.text).join("  ") });
   });
   return out;
 }
