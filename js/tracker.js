@@ -57,9 +57,32 @@ function trkEsc(s){return String(s===null||s===undefined?"":s).replace(/&/g,"&am
 /* Multi-line text with Tab indents kept: every 4 leading spaces (or a tab)
    shifts the line one step right, and wrapped text stays under it. An indented
    paragraph below a "1." / "•" line starts under that line's text */
+/* "| a | b | c |" lines: a run of them is one table, the first line its heading
+   (the PDF reader writes price tables like this). Empty or number-only first
+   cells and amounts are kept in narrow, right-aligned columns. */
+function trkIsTblLine(l){return /^\s*\|.*\|\s*$/.test(l);}
+function trkTableHtml(rows){
+  var cells=rows.map(function(l){return l.trim().slice(1,-1).split("|").map(function(c){return c.trim();});});
+  var amt=function(c){return /^(?:\*\*)?[\d.,]+(?:\*\*)?$/.test(c);};
+  var td=function(c,tag){return "<"+tag+(amt(c)?" class='num'":"")+">"+fmtInline(trkEsc(c))+"</"+tag+">";};
+  return "<div class='txt-tbl-wrap'><table class='txt-tbl'><thead><tr>"+cells[0].map(function(c){return td(c,"th");}).join("")+"</tr></thead><tbody>"+
+    cells.slice(1).map(function(r){
+      /* a total row ("|  | **TOTAL** | 1,000 |"): the label spans the empty cells before it */
+      if(r.length>2&&!r[0]&&/^\*\*.*\*\*$/.test(r[1]))return "<tr class='tot'><td colspan='"+(r.length-1)+"'>"+fmtInline(trkEsc(r[1]))+"</td>"+td(r[r.length-1],"td")+"</tr>";
+      return "<tr>"+r.map(function(c){return td(c,"td");}).join("")+"</tr>";
+    }).join("")+"</tbody></table></div>";
+}
 function trkLines(s){
+  var src=fmtSpan(s).split("\n"),out=[];
+  for(var i=0;i<src.length;){
+    if(trkIsTblLine(src[i])&&i+1<src.length&&trkIsTblLine(src[i+1])){
+      var j=i;while(j<src.length&&trkIsTblLine(src[j]))j++;
+      out.push({tbl:src.slice(i,j)});i=j;
+    }else out.push(src[i++]);
+  }
   var li=[]; // the list lines above, by level
-  return fmtSpan(s).split("\n").map(function(l){
+  return out.map(function(l){
+    if(l&&l.tbl){li=[];return trkTableHtml(l.tbl);}
     var ind=/^[ \t]*/.exec(l)[0],lv=Math.ceil(ind.replace(/\t/g,"    ").length/4),t=l.slice(ind.length);
     // "a." / "b)" sub-points typed without an indent still sit under the numbered point above
     if(!lv&&/^[a-z][.)]\s/.test(t))lv=1;

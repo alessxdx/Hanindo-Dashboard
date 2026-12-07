@@ -69,4 +69,20 @@ function plain(v) {
   return JSON.parse(JSON.stringify(v));
 }
 
-module.exports = { loadReaders, fakeCells, readPo, plain };
+/* parse.js + poread.js plus render.js and tracker.js, for trkLines (how
+   update details are shown). render.js stops part way at its DOM setup,
+   but its functions are already defined by then. */
+function loadWithTracker() {
+  const sb = loadReaders({
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener() {}, createElement: () => ({}), head: { appendChild() {} } },
+    localStorage: { getItem: () => null },
+  });
+  for (const f of ["render.js", "tracker.js"]) {
+    const file = path.join(JS_DIR, f);
+    try { vm.runInContext(fs.readFileSync(file, "utf8"), sb, { filename: file }); } catch (e) { /* DOM-only start-up code */ }
+  }
+  if (typeof sb.trkLines !== "function") throw new Error("trkLines did not load");
+  return sb;
+}
+
+module.exports = { loadReaders, loadWithTracker, fakeCells, readPo, plain };
