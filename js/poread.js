@@ -421,7 +421,8 @@ function poReadTable(R){
   var lastY=R.rows[last].y,lastH=R.rows[last].h,inTotals=false,prevY=null,midMerged=false;
   for(var r=last+1;r<R.rows.length&&T.rows.length<60;r++){
     var row=R.rows[r];
-    if(row.y-lastY>Math.max(lastH,row.h)*3)break;
+    /* the first row may sit well below the heading */
+    if(row.y-lastY>Math.max(lastH,row.h)*(T.rows.length?3:6))break;
     if(!row.cells.length)continue;
     var cells=H.map(function(){return "";});
     row.cells.forEach(function(c){var j=colOf(c);cells[j]=(cells[j]?cells[j]+" ":"")+c.text;});
