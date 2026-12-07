@@ -168,3 +168,22 @@ test("trkLines: ordinary text, lists and a single | line are unchanged", () => {
   assert.doesNotMatch(sb.trkLines("| just one line |"), /<table/);
   assert.match(sb.trkLines("a\n| x | y |\n| 1 | 2 |\nb"), /^<div class='txt-ln'>a<\/div><div class='txt-tbl-wrap'>.*<\/table><\/div><div class='txt-ln'>b<\/div>$/);
 });
+
+test("Read beside a saved PDF: asks, then replaces the details with the table", async () => {
+  const sb = loadReaders();
+  const R = require("./helpers").fakeCells(F.SIMPLE);
+  sb.poReadCells = async () => R;
+  const el = (value) => ({ value, style: {}, innerHTML: "" });
+  Object.assign(sb.__elements, { "te-type": el("Quotation"), "te-date": el("2026-12-03"), "te-title": el("Sent Quotation"), "te-details": el("old text"), "te-po": el("") });
+  sb.TRK_ATT = [{ name: "101.pdf", url: "https://example.com/101.pdf" }];
+  sb.TRK_PROJECTS = [];
+  let asked = 0;
+  sb.confirm = () => { asked++; return true; };
+  sb.fetch = async () => ({ ok: true, blob: async () => ({}) });
+  sb.File = function (parts, name) { this.name = name; this.type = "application/pdf"; };
+  sb.trkPoShow = () => {};
+  await sb.trkPoRescan(null, 0);
+  assert.equal(asked, 1);
+  assert.match(sb.__elements["te-details"].value, /^Quotation number: 101-00\/HC-FFD\/XII\/26\n\| NO \| DESCRIPTION \| PRICE \(IDR\) \|/);
+  assert.equal(sb.__elements["te-title"].value, "Sent Quotation");
+});

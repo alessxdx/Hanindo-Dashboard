@@ -246,7 +246,7 @@ function poInSupplierBlock(R,L){
    "equipment main". English words are left as they are. */
 var PO_ID_EN=[
   ["alat pemadam api ringan","portable fire extinguisher"],["tidak termasuk","excluding"],["tenaga kerja","labour"],
-  ["peralatan utama","main equipment"],["deteksi kebakaran","fire detection"],["alarm kebakaran","fire alarm"],["hasil pengecekan","inspection results"],["hasil pemeriksaan","inspection results"],["hasil","results"],["perangkat deteksi","detection devices"],["material bantu","auxiliary materials"],
+  ["deskripsi pekerjaan","description of works"],["uraian pekerjaan","description of works"],["peralatan utama","main equipment"],["deteksi kebakaran","fire detection"],["alarm kebakaran","fire alarm"],["hasil pengecekan","inspection results"],["hasil pemeriksaan","inspection results"],["hasil","results"],["perangkat deteksi","detection devices"],["material bantu","auxiliary materials"],
   ["bahan bantu","auxiliary materials"],["alat bantu","tools"],["pompa listrik","electric pump"],["pompa diesel","diesel pump"],
   ["pompa jockey","jockey pump"],["ruang pompa","pump room"],["rumah pompa","pump house"],["kotak hidran","hydrant box"],
   ["pilar hidran","hydrant pillar"],["katup pengaman","safety valve"],["jalur evakuasi","evacuation route"],
@@ -358,7 +358,7 @@ function poToEnglish(s){
    price, until TOTAL / PPN / Terbilang. Each row: {no, desc, en, amount} */
 var PO_TBL_STOP=/^(?:sub\s*-?\s*total|grand\s*total|total|jumlah|ppn|pph|vat|gst|tax|dpp|pajak|diskon|discount|potongan|pembulatan|rounding|terbilang|catatan|note)\b/i;
 var PO_TH_NO=/^(?:no\.?|item)$/i;
-var PO_TH_DESC=/^(?:deskripsi|description|uraian|keterangan|nama\s*barang|item\s*description|uraian\s*pekerjaan)$/i;
+var PO_TH_DESC=/^(?:deskripsi(?:\s*pekerjaan)?|description|uraian|keterangan|nama\s*barang|item\s*description|uraian\s*pekerjaan)$/i;
 var PO_TH_AMT=/^(?:harga|price|jumlah|amount|total|nilai|unit\s*price|total\s*price|total\s*harga|harga\s*\S+(?:\s*\S+)?)$/i;
 /* the price table, column by column like the PDF: the heading row
    (NO / DESKRIPSI / ... / HARGA), then each row's cells under the heading
@@ -647,6 +647,22 @@ function trkPoReset(){
 }
 function trkPoProj(){return TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});}
 function trkPoMoney(v,cur){return (cur?cur+" ":"")+Number(v).toLocaleString(undefined,{maximumFractionDigits:2});}
+/* "Read" beside a PDF already on the update: read it again and, after
+   asking, replace the details with what it says (for updates saved before
+   the reader knew something, like the price table) */
+async function trkPoRescan(e,i){
+  if(e)e.preventDefault();
+  var a=(typeof TRK_ATT!=="undefined")&&TRK_ATT[i];if(!a)return;
+  var d=document.getElementById("te-details");
+  if(d&&d.value.trim()&&d.value!==TRK_PO_AUTO.details&&!confirm("Replace the details of this update with what is read from "+a.name+"?"))return;
+  var f=a.file;
+  if(!f){
+    try{var r=await fetch(a.url);if(!r.ok)throw new Error("HTTP "+r.status);f=new File([await r.blob()],a.name,{type:"application/pdf"});}
+    catch(err){alert("Could not download "+a.name+": "+err.message);return;}
+  }
+  if(d){d.value="";TRK_PO_AUTO.details="";}
+  return trkPoScan([f]);
+}
 async function trkPoScan(files){
   var f=(files||[]).find(function(f){return /\.pdf$/i.test(f.name||"")||f.type==="application/pdf";});
   if(!f)return;

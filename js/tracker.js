@@ -2130,6 +2130,7 @@ function trkRenderAttList(){
       ?"<a href='"+trkEsc(a.url)+"' target='_blank' rel='noopener'>"+trkEsc(a.name)+"</a>"
       :trkEsc(a.name)+" <em>(uploads on save)</em>";
     return "<span class='att-item"+(a.url?"":" att-pending")+"'>"+trkFileIcon(a.name)+" "+name+
+      (/\.pdf$/i.test(a.name||"")&&typeof trkPoRescan==="function"?" <a href='#' class='att-read' title='Read this PDF again and fill in the details' onclick='trkPoRescan(event,"+i+")'>&#9889; Read</a>":"")+
       " <a href='#' class='att-remove' title='Remove' onclick='trkRemoveAtt(event,"+i+")'>&#10005;</a></span>";
   }).join("")||"<span class='att-empty'>No files yet. Attach the meeting minutes, quotation PDF or Excel.</span>";
 }
