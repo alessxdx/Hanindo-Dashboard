@@ -422,7 +422,7 @@ function poReadTable(R){
   for(var r=last+1;r<R.rows.length&&T.rows.length<60;r++){
     var row=R.rows[r];
     /* the first row may sit well below the heading */
-    if(row.y-lastY>Math.max(lastH,row.h)*(T.rows.length?3:6))break;
+    if(row.y-lastY>Math.max(Math.max(lastH,row.h)*(T.rows.length?3:6),26))break;
     if(!row.cells.length)continue;
     var cells=H.map(function(){return "";});
     row.cells.forEach(function(c){var j=colOf(c);cells[j]=(cells[j]?cells[j]+" ":"")+c.text;});
