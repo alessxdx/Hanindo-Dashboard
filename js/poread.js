@@ -379,7 +379,7 @@ function poReadTable(R){
   var head=R.rows[hi];
   /* a heading written over two or three lines ("Net Unit Price" above,
      "(IDR)" below): cells of the rows just above and below join it */
-  var H=head.cells.map(function(c){return {x0:c.x0,x1:c.x1,text:c.text};});
+  var H=head.cells.map(function(c){return {x0:c.x0,x1:c.x1,text:c.text,base:c.text};});
   var used={};used[hi]=1;
   [hi-1,hi+1,hi-2,hi+2].forEach(function(ri){
     var rw=R.rows[ri];if(!rw||Math.abs(rw.y-head.y)>Math.max(head.h,rw.h)*1.2)return;
@@ -388,13 +388,13 @@ function poReadTable(R){
     rw.cells.forEach(function(c){
       var h=H.find(function(h){return Math.min(c.x1,h.x1)-Math.max(c.x0,h.x0)>0;});
       if(h){h.text=ri<hi?c.text+" "+h.text:h.text+" "+c.text;h.x0=Math.min(h.x0,c.x0);h.x1=Math.max(h.x1,c.x1);}
-      else H.push({x0:c.x0,x1:c.x1,text:c.text});
+      else H.push({x0:c.x0,x1:c.x1,text:c.text,base:c.text});
     });
   });
   H.sort(function(a,b){return a.x0-b.x0;});
-  var noCol=H.findIndex(function(c){return PO_TH_NO.test(c.text);});
-  var descCol=H.findIndex(function(c){return PO_TH_DESC.test(c.text);});
-  var amtCol=-1;H.forEach(function(c,j){if(j>descCol&&(PO_TH_AMT.test(c.text)||/\b(?:price|harga|amount)\b/i.test(c.text)))amtCol=j;});
+  var noCol=H.findIndex(function(c){return PO_TH_NO.test(c.base);});
+  var descCol=H.findIndex(function(c){return PO_TH_DESC.test(c.base);});
+  var amtCol=-1;H.forEach(function(c,j){if(j>descCol&&(PO_TH_AMT.test(c.base)||/\b(?:price|harga|amount)\b/i.test(c.text)))amtCol=j;});
   if(amtCol<0)return null;
   var last=Math.max.apply(null,Object.keys(used).map(Number));
   /* which heading a cell sits under. Headings are often centred over their
