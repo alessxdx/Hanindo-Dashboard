@@ -1164,6 +1164,7 @@ details.others-sec:not([open]) > summary{border-bottom:none}
 .txt-tbl{border-collapse:collapse;font-size:.92em;line-height:1.45;min-width:min(100%,520px)}
 .txt-tbl th,.txt-tbl td{border:1px solid var(--border-strong,#c3c7cf);padding:4px 10px;text-align:left;vertical-align:top}
 .txt-tbl th{font-weight:700;text-align:center}
+.txt-tbl th:first-child{white-space:nowrap}
 .txt-tbl td:first-child{text-align:center;white-space:nowrap}
 .txt-tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .txt-tbl tr.tot td:first-child{text-align:center}
