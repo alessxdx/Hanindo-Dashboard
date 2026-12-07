@@ -1170,6 +1170,7 @@ details.others-sec:not([open]) > summary{border-bottom:none}
 .txt-tbl td:first-child{text-align:center;white-space:nowrap}
 .txt-tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .txt-tbl tr.tot td:first-child{text-align:center}
+.txt-tbl tr.grp td{text-align:left;white-space:normal;padding-top:6px}
 .txt-tbl td.mid{vertical-align:middle}
 .txt-tbl .sub{color:var(--text-muted);font-size:.9em;margin-left:.5em;white-space:nowrap}
 .txt-tbl td.in{text-align:left;white-space:normal}

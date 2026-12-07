@@ -39,18 +39,23 @@ function loadReaders(extra) {
 }
 
 /* Build what poReadCells() returns from a simple layout.
-   rows: each row is a string (one cell at x=40) or an array of
-   [x, text] cells. Rows are 14pt apart, text 10pt high. */
+   rows: each row is a string (one cell at x=40), an array of
+   [x, text] cells (optionally ending with { dy } to shift the row), or
+   null for an empty line. Rows are 14pt apart, text 10pt high. */
 function fakeCells(rows) {
   const H = 10, GAP = 14;
   const out = { rows: [], chars: 0 };
   rows.forEach((row, ri) => {
-    const y = 40 + ri * GAP;
-    const list = typeof row === "string" ? [[40, row]] : row;
+    if (row === null) return; /* null = an empty line (a gap) */
+    let list = typeof row === "string" ? [[40, row]] : row;
+    let y = 40 + ri * GAP;
+    /* a last element { dy } moves the row up or down, for lines closer than usual */
+    const last = list[list.length - 1];
+    if (last && !Array.isArray(last) && typeof last === "object") { y += last.dy; list = list.slice(0, -1); }
     const cells = list.map(([x, text]) => {
       out.chars += text.trim().length;
       const x1 = x + text.length * H * 0.5;
-      return { x0: x, x1, text, h: H, y, row: ri, parts: [{ x0: x, x1, s: text }] };
+      return { x0: x, x1, text, h: H, y, row: out.rows.length, parts: [{ x0: x, x1, s: text }] };
     });
     out.rows.push({ y, h: H, cells, text: cells.map((c) => c.text).join("  ") });
   });

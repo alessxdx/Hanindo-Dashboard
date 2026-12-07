@@ -284,7 +284,10 @@ var PO_ID_HEAD=/^(?:pekerjaan|gedung|ruang|ruangan|kantor|gudang|pabrik|rumah|po
 var PO_ID_ACT=/^(?:pengecekan|pemeriksaan|pemasangan|perbaikan|penggantian|perawatan|pemeliharaan|pengadaan|penyediaan|pengiriman|pembongkaran|pengujian|pengetesan|normalisasi|revitalisasi|instalasi|relokasi|modifikasi|pengawasan|perencanaan)$/i;
 var PO_ID_ADJ=/^(?:utama|tambahan|baru|lama|cadangan|otomatis|bantu|lainnya)$/i;
 var PO_ID_MAP=null;
+/* glossary words that are English words too: they never start a translation on their own */
+var PO_ID_ALSO_EN=/^(?:air|api|area|di|ke|pada|lama|baru|dari|tanda|panel|unit|set|lot|alarm|sirene|material|bantu)$/i;
 function poIdWord(w){return w.charAt(0)==="\u0003"||PO_ID_MAP.hasOwnProperty(w.toLowerCase());}
+function poIdStrong(w){return w.charAt(0)==="\u0003"||(poIdWord(w)&&!PO_ID_ALSO_EN.test(w));}
 function poIdOrder(W){
   /* W: words of one segment (no commas, no "dan"). Returns the words reordered; "\u0002of" marks an added "of" */
   for(var i=1;i<W.length;i++)if(PO_ID_ADJ.test(W[i])&&!PO_ID_ADJ.test(W[i-1])&&!/\d/.test(W[i-1])){var t=W[i];W[i]=W[i-1];W[i-1]=t;}
@@ -324,7 +327,6 @@ function poToEnglish(s){
     var lead=part.match(/^\s*/)[0],trail=part.match(/\s*$/)[0];
     var W=part.trim()?part.trim().split(/\s+/):[];
     if(!W.length)return part;
-    if(!W.some(poIdWord))return part;
     /* phrases first ("peralatan utama" = main equipment), kept as one piece */
     var P=[];
     for(var j=0;j<W.length;){
@@ -335,6 +337,7 @@ function poToEnglish(s){
       }
       if(!got)P.push(W[j++]);
     }
+    if(!P.some(poIdStrong))return part;
     var O=poIdOrder(P),R=[];
     for(var i=0;i<O.length;){
       if(O[i].charAt(0)==="\u0002"||O[i].charAt(0)==="\u0003"){R.push(O[i].slice(1));i++;continue;}
@@ -357,9 +360,11 @@ function poToEnglish(s){
    then numbered rows, lettered sub-rows ("A. ELECTRIC PUMP") and headings without a
    price, until TOTAL / PPN / Terbilang. Each row: {no, desc, en, amount} */
 var PO_TBL_STOP=/^(?:sub\s*-?\s*total|grand\s*total|total|jumlah|ppn|pph|vat|gst|tax|dpp|pajak|diskon|discount|potongan|pembulatan|rounding|terbilang|catatan|note)\b/i;
-var PO_TH_NO=/^(?:no\.?|item)$/i;
+var PO_TH_NO=/^(?:no\.?|item|s\/n|#)$/i;
 var PO_TH_DESC=/^(?:deskripsi(?:\s*pekerjaan)?|description|uraian|keterangan|nama\s*barang|item\s*description|uraian\s*pekerjaan)$/i;
-var PO_TH_AMT=/^(?:harga|price|jumlah|amount|total|nilai|unit\s*price|total\s*price|total\s*harga|harga\s*\S+(?:\s*\S+)?)$/i;
+var PO_TH_AMT=/^(?:harga|price|jumlah|amount|total|nilai|(?:net\s*)?unit\s*price|total\s*price|total\s*harga|harga\s*\S+(?:\s*\S+)?)(?:\s*\([^)]*\))?$/i;
+var PO_PN=/^(?:P\/?N|Part\s*(?:#|No\.?|Number))\s*[:#.]?\s*/i;
+var PO_CUR_ONLY=/^(?:[$€£¥]|S\$|US\$|Rp\.?|IDR|USD|SGD|RMB|EUR|MYR|PHP)$/i;
 /* the price table, column by column like the PDF: the heading row
    (NO / DESKRIPSI / ... / HARGA), then each row's cells under the heading
    they sit under, until the TOTAL / PPN / GRAND TOTAL rows end it.
@@ -368,21 +373,45 @@ function poReadTable(R){
   var hi=-1;
   for(var i=0;i<R.rows.length&&hi<0;i++){
     var cs=R.rows[i].cells.map(function(c){return c.text;});
-    if(cs.some(function(t){return PO_TH_NO.test(t);})&&cs.some(function(t){return PO_TH_DESC.test(t);})&&cs.some(function(t){return PO_TH_AMT.test(t);}))hi=i;
+    if(cs.some(function(t){return PO_TH_NO.test(t);})&&cs.some(function(t){return PO_TH_DESC.test(t);}))hi=i;
   }
   if(hi<0)return null;
-  var head=R.rows[hi],H=head.cells;
-  var noCol=H.findIndex(function(c){return PO_TH_NO.test(c.text);});
-  var descCol=H.findIndex(function(c){return PO_TH_DESC.test(c.text);});
-  var amtCol=-1;H.forEach(function(c,j){if(j>descCol&&PO_TH_AMT.test(c.text))amtCol=j;});
+  var head=R.rows[hi];
+  /* a heading written over two or three lines ("Net Unit Price" above,
+     "(IDR)" below): cells of the rows just above and below join it */
+  var H=head.cells.map(function(c){return {x0:c.x0,x1:c.x1,text:c.text,base:c.text};});
+  var used={};used[hi]=1;
+  [hi-1,hi+1,hi-2,hi+2].forEach(function(ri){
+    var rw=R.rows[ri];if(!rw||Math.abs(rw.y-head.y)>Math.max(head.h,rw.h)*1.6)return;
+    if(rw.cells.some(function(c){return c.text.length>22||(/\d{2,}/.test(c.text)&&!/\(/.test(c.text));}))return;
+    /* a first row "A | Area CCR" is data, not more heading */
+    if(/^[A-Za-z0-9][.)]?$/.test(rw.cells[0].text))return;
+    used[ri]=1;
+    rw.cells.forEach(function(c){
+      var h=H.find(function(h){return Math.min(c.x1,h.x1)-Math.max(c.x0,h.x0)>0;});
+      if(h){h.text=ri<hi?c.text+" "+h.text:h.text+" "+c.text;h.x0=Math.min(h.x0,c.x0);h.x1=Math.max(h.x1,c.x1);}
+      else H.push({x0:c.x0,x1:c.x1,text:c.text,base:c.text});
+    });
+  });
+  H.sort(function(a,b){return a.x0-b.x0;});
+  var noCol=H.findIndex(function(c){return PO_TH_NO.test(c.base);});
+  var descCol=H.findIndex(function(c){return PO_TH_DESC.test(c.base);});
+  var amtCol=-1;H.forEach(function(c,j){if(j>descCol&&(PO_TH_AMT.test(c.base)||/\b(?:price|harga|amount)\b/i.test(c.text)))amtCol=j;});
   if(amtCol<0)return null;
+  var last=Math.max.apply(null,Object.keys(used).map(Number));
   /* which heading a cell sits under. Headings are often centred over their
      column while the text under them is not, so: a short number or letter
-     first in the row is NO, text starting left of the end of the DESKRIPSI
-     heading is the description, and the rest goes to the heading it overlaps
-     most (else the nearest one) to the right of the description. */
-  var colOf=function(c,k){
-    if(k===0&&noCol>=0&&noCol<descCol&&c.x1<=H[descCol].x0+2&&/^(?:\d{1,3}\.?|[A-Z][.)]?)$/.test(c.text))return noCol;
+     under a heading left of the description (No, Qty) goes there, other
+     text starting left of the end of the description heading is the
+     description, and the rest goes to the heading it overlaps most (else
+     the nearest one) right of the description. */
+  var colOf=function(c){
+    if(c.x1<=H[descCol].x0+2&&!/:\s*$/.test(c.text)){
+      var lb=-1,lo=-1e9;
+      H.forEach(function(h,j){if(j>=descCol)return;var o=Math.min(c.x1,h.x1+4)-Math.max(c.x0,h.x0-4);if(o>lo){lo=o;lb=j;}});
+      /* numbers under No / Qty; text only when it sits mostly under that heading (Part No, Brand) */
+      if(lb>=0&&lo>0&&(/^(?:\d[\d.,]*[.)]?|[A-Za-z][.)]?)$/.test(c.text)||lo>=(c.x1-c.x0)*0.6))return lb;
+    }
     if(c.x0<H[descCol].x1)return descCol;
     var best=-1,bo=0;
     H.forEach(function(h,j){if(j<=descCol)return;var o=Math.min(c.x1,h.x1)-Math.max(c.x0,h.x0);if(o>bo){bo=o;best=j;}});
@@ -392,32 +421,58 @@ function poReadTable(R){
     return best<0?descCol:best;
   };
   var T={head:H.map(function(c){return c.text;}),noCol:noCol,descCol:descCol,amtCol:amtCol,rows:[]};
-  var lastY=head.y,lastH=head.h,inTotals=false;
-  for(var r=hi+1;r<R.rows.length&&T.rows.length<60;r++){
+  var lastY=R.rows[last].y,lastH=R.rows[last].h,inTotals=false,prevY=null,midMerged=false;
+  for(var r=last+1;r<R.rows.length&&T.rows.length<60;r++){
     var row=R.rows[r];
-    if(row.y-lastY>Math.max(lastH,row.h)*3)break;
+    /* the first row may sit well below the heading */
+    if(row.y-lastY>Math.max(Math.max(lastH,row.h)*(T.rows.length?3:6),32))break;
     if(!row.cells.length)continue;
     var cells=H.map(function(){return "";});
-    row.cells.forEach(function(c,k){var j=colOf(c,k);cells[j]=(cells[j]?cells[j]+" ":"")+c.text;});
+    row.cells.forEach(function(c){var j=colOf(c);cells[j]=(cells[j]?cells[j]+" ":"")+c.text;});
     var label=row.cells[0].text;
-    if(/^(?:terbilang|catatan|note)\b/i.test(label))break;
+    if(/^(?:terbilang|catatan|note|pricing|remarks?)\b/i.test(label))break;
     var amtCells=cells.filter(function(t,j){return j!==descCol&&j!==noCol&&poAmounts(t).length;});
     /* TOTAL / PPN 11% / GRAND TOTAL: the label goes in the description column */
-    if(PO_TBL_STOP.test(label)&&!PO_TH_NO.test(label)&&!/^\d/.test(label)){
+    var lab=row.cells.find(function(c){return PO_TBL_STOP.test(c.text);});
+    if(lab&&!cells[noCol]&&row.cells.indexOf(lab)<=1){
       if(!amtCells.length)break;
       var tc=H.map(function(){return "";});
-      tc[descCol]=row.cells.filter(function(c){return !poAmounts(c.text).length||PO_TBL_STOP.test(c.text);}).map(function(c){return c.text;}).join(" ");
-      row.cells.forEach(function(c,k){var j=colOf(c,k);if(j>descCol&&poAmounts(c.text).length&&!PO_TBL_STOP.test(c.text))tc[j]=c.text;});
+      tc[descCol]=row.cells.filter(function(c){return !PO_CUR_ONLY.test(c.text)&&(!poAmounts(c.text).length||PO_TBL_STOP.test(c.text));}).map(function(c){return c.text;}).join(" ").replace(/\s*:\s*$/,"");
+      row.cells.forEach(function(c){
+        if(PO_TBL_STOP.test(c.text)||(!PO_CUR_ONLY.test(c.text)&&!poAmounts(c.text).length))return;
+        var j=colOf(c);if(j<=descCol)j=amtCol;
+        tc[j]=(tc[j]?tc[j]+" ":"")+c.text;
+      });
       T.rows.push({cells:tc,total:true});inTotals=true;lastY=row.y;lastH=row.h;continue;
     }
     if(inTotals)break;
     /* a long sentence without a number or a price is the letter again, not the table */
-    if(!cells[noCol]&&!amtCells.length&&((row.cells.length===1&&label.length>60)||/^[•·▪●○◦*]/.test(cells[descCol])||cells[descCol].length>90))break;
+    var priced=T.rows.some(function(x){return poAmounts(x.cells[amtCol]).length;});
+    if(!cells[noCol]&&!amtCells.length&&priced&&((row.cells.length===1&&label.length>60)||/^[•·▪●○◦*]/.test(cells[descCol])||cells[descCol].length>90))break;
     if(!cells[descCol]&&!amtCells.length&&!cells[noCol])continue;
-    T.rows.push({cells:cells});
+    var prev=T.rows[T.rows.length-1],gap=row.y-lastY;
+    var descOnly=cells.every(function(t,j){return j===descCol||!t;});
+    /* "P/N : 911HL..." under a description belongs to it */
+    if(descOnly&&prev&&!prev.total&&PO_PN.test(cells[descCol])){
+      /* "name<br>P/N ..." shows the part number small beside the name */
+      prev.cells[descCol]=(prev.cells[descCol]?prev.cells[descCol]+"<br>":"")+"P/N "+cells[descCol].replace(PO_PN,"").trim();
+      lastY=row.y;lastH=row.h;continue;
+    }
+    /* a description written beside a number centred on two lines: the
+       line above joins the numbered row, and the line just below too */
+    if(!descOnly&&cells[noCol]&&prev&&!prev.total&&prev.descOnly&&!/:\s*$/.test(prev.cells[descCol])&&gap<Math.max(lastH,row.h)*2&&(!cells[descCol]||PO_PN.test(cells[descCol]))){
+      var pn=cells[descCol]?"<br>P/N "+cells[descCol].replace(PO_PN,"").trim():"";
+      cells[descCol]=prev.cells[descCol]+pn;T.rows.pop();midMerged=true;
+    }else if(descOnly&&prev&&midMerged&&gap<Math.max(lastH,row.h)*1.2&&!/:\s*$/.test(cells[descCol])){
+      prev.cells[descCol]+=" "+cells[descCol];midMerged=false;lastY=row.y;lastH=row.h;continue;
+    }else midMerged=false;
+    /* group headings ("Printer ATB :") in bold */
+    if(descOnly&&/:\s*$/.test(cells[descCol])&&cells[descCol].length<40)cells[descCol]="**"+cells[descCol].replace(/\s*:\s*$/,"")+"**";
+    T.rows.push({cells:cells,descOnly:descOnly});
     lastY=row.y;lastH=row.h;
   }
   if(!T.rows.some(function(x){return !x.total&&poAmounts(x.cells[amtCol]).length;}))return null;
+  T.rows.forEach(function(x){delete x.descOnly;});
   return T;
 }
 /* the table as simple rows: {no, desc, en, amount} (amount from the right-most price column) */
@@ -428,7 +483,9 @@ function poReadItems(R){
   T.rows.forEach(function(x){
     var a=poAmounts(x.cells[T.amtCol]);
     if(x.total){totals.push({label:x.cells[T.descCol],amount:a.length?a[a.length-1].v:null});return;}
-    var it={no:(x.cells[T.noCol]||"").replace(/\.$/,""),desc:x.cells[T.descCol]||"",amount:a.length?a[a.length-1].v:null};
+    var d=(x.cells[T.descCol]||"").replace(/^\*\*(.*)\*\*$/,"$1"),pm=d.match(/<br>P\/N\s+(.+)$/);
+    var it={no:(x.cells[T.noCol]||"").replace(/[.)]$/,""),desc:pm?d.slice(0,pm.index):d,amount:a.length?a[a.length-1].v:null};
+    if(pm)it.pn=pm[1].trim();
     var en=poToEnglish(it.desc);if(en)it.en=en;
     if(!it.no&&/^[A-Za-z][.)]\s/.test(it.desc))it.sub=true;
     items.push(it);
@@ -696,7 +753,7 @@ function trkPoItemTable(r){
   }
   var head=T.head.map(function(h,j){
     var en=poToEnglish(h)||h;
-    if(j===T.amtCol&&r.currency&&!/\b[A-Z]{3}\b|\bRp\b/.test(h))en+=" ("+r.currency+")";
+    if(j===T.amtCol&&r.currency&&!/\(.*\)|\b[A-Z]{3}\b|\bRp\b/.test(h))en+=" ("+r.currency+")";
     return cell(en.toUpperCase());
   });
   var L=["| "+head.join(" | ")+" |"];
@@ -722,7 +779,7 @@ function trkPoSummary(r){
   if(r.quoteNo)L.push("Quotation number: "+r.quoteNo);
   if(r.invNo)L.push("Invoice number: "+r.invNo);
   if(r.poNo)L.push(r.isInvoice?"Customer PO: "+r.poNo:"PO number: "+r.poNo);
-  if(r.date)L.push((r.isInvoice?"Invoice date: ":"PO date: ")+trkFmtDate(r.date));
+  if(r.date)L.push((r.isInvoice?"Invoice date: ":r.isQuote?"Quotation date: ":"PO date: ")+trkFmtDate(r.date));
   if(r.items)L.push(trkPoItemTable(r));
   if(r.total)L.push("Total value: "+trkPoMoney(r.total,r.currency)+(r.beforeTax?" (before tax "+trkPoMoney(r.beforeTax,r.currency)+")":""));
   if(r.payTerms&&!trkPoTermsInSchedule(r))L.push("Payment terms: "+trkPoClean(r.payTerms));
@@ -768,7 +825,7 @@ function trkPoShow(){
   h+=row("Invoice number",trkEsc(r.invNo||""));
   h+=row("Quotation number",trkEsc(r.quoteNo||""));
   h+=row(r.isInvoice?"Customer PO":"PO number",trkEsc(r.poNo||""));
-  h+=row(r.isInvoice?"Invoice date":"PO date",r.date?trkFmtDate(r.date):"");
+  h+=row(r.isInvoice?"Invoice date":r.isQuote?"Quotation date":"PO date",r.date?trkFmtDate(r.date):"");
   if(r.buyer)h+=row("Customer",trkEsc(r.buyer)+(p&&p.customer&&!trkPoSameName(r.buyer,p.customer)?" <span class='te-po-warn'>not this project's customer ("+trkEsc(p.customer)+")?</span>":""));
   if(r.total&&r.curBare){
     /* the amounts only show "$": ask which dollar */

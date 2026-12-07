@@ -85,3 +85,85 @@ const DISCOUNT = [
 ];
 
 module.exports = { SIMPLE, SUBROWS, TWO_PRICES, QTY_COLUMNS, DISCOUNT };
+
+/* ---------- CUSTOM (Gralessando / CUSTOM S.E.A) quotations and invoices ---------- */
+const CUSTOM_HEAD = (no) => [
+  [[400, "QUOTATION"]],
+  [[46, "Ref No."], [119, ": " + no]],
+  [[46, "COMPANY"], [119, ": Example Airways Ltd"]],
+  [[46, "DATE"], [119, ": November 3, 2026"]],
+  [[46, "PRODUCTS"], [119, ":"], [125, "Printer CUSTOM"]],
+  null,
+];
+
+/* group headings, "Refer to your PO #", $ in its own cell, P/N under the description, Ex-work total */
+const CUSTOM_QUOTE = [
+  ...CUSTOM_HEAD("Q26099-XI-EXAMPLE"),
+  [[58, "No"], [92, "Qty."], [231, "Description"], [403, "Unit Price (USD)"], [498, "Total Price (USD)"]],
+  [[46, "Refer to your PO # 4400000001"]],
+  [[46, "Printer ATB :"]],
+  [[61, "1"], [95, "20"], [125, "ATB PRINTER TK180 METAL NON CUTTER (5 YEAR WARRANTY)"], [388, "$"], [450, "1,000.00"], [499, "$"], [527, "20,000.00"]],
+  [[125, "P/N : 911HL000000001"]],
+  [[46, "Printer BTP :"]],
+  [[61, "2"], [95, "10"], [125, "BTP PRINTER TK180 METAL NON CUTTER (5 YEAR WARRANTY)"], [388, "$"], [450, "1,000.00"], [499, "$"], [527, "10,000.00"]],
+  [[125, "P/N : 911HL000000001"]],
+  [[300, "Total price (Ex-work Singapore) :"], [499, "$"], [527, "30,000.00"]],
+  null,
+  [[46, "Pricing :"]],
+  [[46, "Total Ex Work Singapore Pricing."]],
+];
+
+/* an invoice: a long first line, accessories without a price, each with its Part # */
+const CUSTOM_INVOICE = [
+  [[400, "INVOICE"]],
+  [[46, "Invoice No."], [119, ": IV26099-XI-EXAMPLE"]],
+  [[46, "PRODUCTS"], [119, ":"], [125, "CUSTOM PRINTER"]],
+  null,
+  [[58, "No"], [92, "Qty."], [231, "Description"], [403, "Unit Price (USD)"], [498, "Total Price (USD)"]],
+  [[46, "Supply of CUSTOM TK180 Metal Printers and accessories as Refer to your PO# No. 5000000001"]],
+  [[46, "Printer :"]],
+  [[61, "1"], [95, "5"], [125, "ATB : TK180 METAL with AUTOCUTTER (5 years warranty)"], [388, "$"], [450, "1,100.00"], [499, "$"], [527, "5,500.00"]],
+  [[125, "Part # 911HL000000002"]],
+  [[125, "TK180 USB cable"]],
+  [[125, "Part # 26500000000001"]],
+  [[300, "Total DDP (Door to Door)"], [450, ":"], [499, "$"], [527, "5,500.00"]],
+  [[46, "Bank Information :"]],
+];
+
+/* heading over three lines, the description beside a number centred on two lines */
+const CUSTOM_SPLIT_HEAD = [
+  ...CUSTOM_HEAD("Q26098-XI-EXAMPLE"),
+  [[402, "Net Unit Price"], [504, "Total Price"]],
+  [[56, "No"], [83, "Qty."], [225, "Description"]],
+  [[417, "(IDR)"], [514, "(IDR)"]],
+  [[54, "ATB Printer :"]],
+  [[107, "TK180 RS232/USB Plastic casing NO CUTTER"]],
+  [[59, "1"], [79, "10"], [385, "IDR"], [420, "1,000,000.00"], [483, "IDR"], [507, "10,000,000.00"]],
+  [[107, "P/N : 911HL000000003"]],
+  [[300, "Total Nett Including PPN 11%"], [483, "IDR"], [507, "11,100,000.00"]],
+];
+
+/* the customer's own form: S/N, Model / Part No, Brand, Item Description, ... */
+const CUSTOMER_FORM = [
+  ...CUSTOM_HEAD("Q26097-XI-EXAMPLE"),
+  [[167, "S/N"], [192, "Model / Part No"], [266, "Brand"], [333, "Item Description"], [430, "Quantity"], [474, "UOM"], [508, "Unit Price (S$)"], [581, "Lead Time"]],
+  [[302, "PRINTER VKP80III USB RS232 REAR"]],
+  [[171, "1"], [193, "915DX000000001"], [261, "CUSTOM"], [443, "5"], [477, "Pcs"], [527, "588"], [577, "4 to 8 weeks"], { dy: -7 }],
+  [[350, "CONN."], { dy: -14 }],
+  [[300, "VKP80III PAPER ROLL HOLDER + NPE"]],
+  [[171, "2"], [193, "974DX000000001"], [261, "CUSTOM"], [443, "5"], [477, "Pcs"], [529, "34"], [577, "4 to 8 weeks"], { dy: -7 }],
+  [[357, "KIT"], { dy: -14 }],
+  null,
+  null,
+  [[157, "Term & Conditions :"]],
+];
+
+/* a heading with a second line in another language */
+const BILINGUAL = [
+  ...CUSTOM_HEAD("Q26096-XI-EXAMPLE"),
+  [[88, "#"], [108, "MOQ"], [143, "Part Number"], [234, "Description"], [310, "Unit Price (CNY)"], [415, "Total Price (CNY)"]],
+  [[87, "序"], [106, "起订量"], [149, "产品编码"], [239, "产品描述"], [327, "含税单价"], [434, "含税总价"]],
+  [[88, "1"], [114, "1"], [136, "911MH000000001"], [201, "Fiscal Printer P3-N RT"], [335, "CNY 3,000.00"], [442, "CNY 3,000.00"]],
+];
+
+Object.assign(module.exports, { CUSTOM_QUOTE, CUSTOM_INVOICE, CUSTOM_SPLIT_HEAD, CUSTOMER_FORM, BILINGUAL });
