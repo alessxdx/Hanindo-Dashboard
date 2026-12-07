@@ -57,8 +57,9 @@ function poCurOf(s){
   var m=String(s).match(/\b(IDR|USD|SGD|RMB|CNY|EUR|MYR|PHP|AUD|THB|VND|JPY|HKD|GBP)\b/i);
   if(m){var c=m[1].toUpperCase();return c==="CNY"?"RMB":c;}
   if(/\bRp\.?\s*\d|\bRp\b|Rupiah/i.test(s))return "IDR";
-  if(/S\$/.test(s))return "SGD";
+  /* US$ before S$: "US$" also contains "S$" */
   if(/US\$/.test(s))return "USD";
+  if(/S\$/.test(s))return "SGD";
   if(/€/.test(s))return "EUR";
   if(/[¥￥]|\bYuan\b/i.test(s))return "RMB";
   if(/\bRM\s*\d/.test(s))return "MYR";
