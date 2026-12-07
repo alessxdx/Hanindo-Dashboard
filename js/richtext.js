@@ -211,9 +211,17 @@ function richHang(ed){
   });
 }
 function richEmpty(ed){ed.classList.toggle("is-empty",!ed.textContent&&ed.childNodes.length<2);}
+/* The hidden textarea is not written while typing: changing any text box's
+   value in the middle of an edit makes the browser drop the box's Ctrl+Z
+   history. Its .value reads the box instead, and it is brought up to date
+   when the box loses focus. */
 function richSync(ed){
-  TA_VALUE.set.call(ed._ta,richToText(ed));richEmpty(ed);richHang(ed);
-  if(ed._ta.id==="others-quick")ntDraftSave(ed._ta.value);
+  ed._stale=true;richEmpty(ed);richHang(ed);
+  if(ed._ta.id==="others-quick")ntDraftSave(richToText(ed));
+}
+function richFlush(ed){
+  if(!ed._stale)return;
+  ed._stale=false;TA_VALUE.set.call(ed._ta,richToText(ed));
 }
 
 /* caret as character offsets over the box's text, to survive DOM moves */
@@ -521,12 +529,13 @@ function richify(ta){
   richSizeBtn(ta,ed);
   // setting the textarea's value (opening a form, clearing it) refills the box
   Object.defineProperty(ta,"value",{configurable:true,
-    get:function(){return TA_VALUE.get.call(ta);},
-    set:function(v){TA_VALUE.set.call(ta,v);ed.innerHTML=richToHtml(v);richEmpty(ed);requestAnimationFrame(function(){richHang(ed);});}});
+    get:function(){return ed._stale?richToText(ed):TA_VALUE.get.call(ta);},
+    set:function(v){ed._stale=false;TA_VALUE.set.call(ta,v);ed.innerHTML=richToHtml(v);richEmpty(ed);requestAnimationFrame(function(){richHang(ed);});}});
   ta.focus=function(){ed.focus();};
   ed.innerHTML=richToHtml(TA_VALUE.get.call(ta));richEmpty(ed);
   // a box filled while hidden measured nothing, so measure again once it is used or resized
   ed.addEventListener("focus",function(){richHang(ed);});
+  ed.addEventListener("blur",function(){richFlush(ed);});
   if(window.ResizeObserver){var rw=0;new ResizeObserver(function(){if(ed.offsetWidth!==rw){rw=ed.offsetWidth;richHang(ed);}}).observe(ed);}
   ed.addEventListener("keydown",richKeys);
   ed.addEventListener("compositionstart",function(){ed._composing=true;});
