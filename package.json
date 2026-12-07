@@ -1,0 +1,11 @@
+{
+  "name": "hanindo-dashboard",
+  "private": true,
+  "description": "Static site, no build step. This file only holds the test command.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
