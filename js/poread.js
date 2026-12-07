@@ -454,13 +454,14 @@ function poReadTable(R){
     var descOnly=cells.every(function(t,j){return j===descCol||!t;});
     /* "P/N : 911HL..." under a description belongs to it */
     if(descOnly&&prev&&!prev.total&&PO_PN.test(cells[descCol])){
-      prev.cells[descCol]=(prev.cells[descCol]?prev.cells[descCol]+" · ":"")+"P/N "+cells[descCol].replace(PO_PN,"").trim();
+      /* "name<br>P/N ..." shows the part number small beside the name */
+      prev.cells[descCol]=(prev.cells[descCol]?prev.cells[descCol]+"<br>":"")+"P/N "+cells[descCol].replace(PO_PN,"").trim();
       lastY=row.y;lastH=row.h;continue;
     }
     /* a description written beside a number centred on two lines: the
        line above joins the numbered row, and the line just below too */
     if(!descOnly&&cells[noCol]&&prev&&!prev.total&&prev.descOnly&&!/:\s*$/.test(prev.cells[descCol])&&gap<Math.max(lastH,row.h)*2&&(!cells[descCol]||PO_PN.test(cells[descCol]))){
-      var pn=cells[descCol]?" · P/N "+cells[descCol].replace(PO_PN,"").trim():"";
+      var pn=cells[descCol]?"<br>P/N "+cells[descCol].replace(PO_PN,"").trim():"";
       cells[descCol]=prev.cells[descCol]+pn;T.rows.pop();midMerged=true;
     }else if(descOnly&&prev&&midMerged&&gap<Math.max(lastH,row.h)*1.2&&!/:\s*$/.test(cells[descCol])){
       prev.cells[descCol]+=" "+cells[descCol];midMerged=false;lastY=row.y;lastH=row.h;continue;
@@ -482,7 +483,7 @@ function poReadItems(R){
   T.rows.forEach(function(x){
     var a=poAmounts(x.cells[T.amtCol]);
     if(x.total){totals.push({label:x.cells[T.descCol],amount:a.length?a[a.length-1].v:null});return;}
-    var d=(x.cells[T.descCol]||"").replace(/^\*\*(.*)\*\*$/,"$1"),pm=d.match(/\s*·\s*P\/N\s+(.+)$/);
+    var d=(x.cells[T.descCol]||"").replace(/^\*\*(.*)\*\*$/,"$1"),pm=d.match(/<br>P\/N\s+(.+)$/);
     var it={no:(x.cells[T.noCol]||"").replace(/[.)]$/,""),desc:pm?d.slice(0,pm.index):d,amount:a.length?a[a.length-1].v:null};
     if(pm)it.pn=pm[1].trim();
     var en=poToEnglish(it.desc);if(en)it.en=en;
@@ -778,7 +779,7 @@ function trkPoSummary(r){
   if(r.quoteNo)L.push("Quotation number: "+r.quoteNo);
   if(r.invNo)L.push("Invoice number: "+r.invNo);
   if(r.poNo)L.push(r.isInvoice?"Customer PO: "+r.poNo:"PO number: "+r.poNo);
-  if(r.date)L.push((r.isInvoice?"Invoice date: ":"PO date: ")+trkFmtDate(r.date));
+  if(r.date)L.push((r.isInvoice?"Invoice date: ":r.isQuote?"Quotation date: ":"PO date: ")+trkFmtDate(r.date));
   if(r.items)L.push(trkPoItemTable(r));
   if(r.total)L.push("Total value: "+trkPoMoney(r.total,r.currency)+(r.beforeTax?" (before tax "+trkPoMoney(r.beforeTax,r.currency)+")":""));
   if(r.payTerms&&!trkPoTermsInSchedule(r))L.push("Payment terms: "+trkPoClean(r.payTerms));
@@ -824,7 +825,7 @@ function trkPoShow(){
   h+=row("Invoice number",trkEsc(r.invNo||""));
   h+=row("Quotation number",trkEsc(r.quoteNo||""));
   h+=row(r.isInvoice?"Customer PO":"PO number",trkEsc(r.poNo||""));
-  h+=row(r.isInvoice?"Invoice date":"PO date",r.date?trkFmtDate(r.date):"");
+  h+=row(r.isInvoice?"Invoice date":r.isQuote?"Quotation date":"PO date",r.date?trkFmtDate(r.date):"");
   if(r.buyer)h+=row("Customer",trkEsc(r.buyer)+(p&&p.customer&&!trkPoSameName(r.buyer,p.customer)?" <span class='te-po-warn'>not this project's customer ("+trkEsc(p.customer)+")?</span>":""));
   if(r.total&&r.curBare){
     /* the amounts only show "$": ask which dollar */

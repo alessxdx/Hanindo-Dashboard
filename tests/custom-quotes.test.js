@@ -18,9 +18,9 @@ test("CUSTOM quotation: Qty column, group headings, P/N joined to the descriptio
     "| NO | QTY. | DESCRIPTION | UNIT PRICE (USD) | TOTAL PRICE (USD) |",
     "|  |  | Refer to your PO # 4400000001 |  |  |",
     "|  |  | **Printer ATB** |  |  |",
-    "| 1 | 20 | ATB PRINTER TK180 METAL NON CUTTER (5 YEAR WARRANTY) · P/N 911HL000000001 | $ 1,000.00 | $ 20,000.00 |",
+    "| 1 | 20 | ATB PRINTER TK180 METAL NON CUTTER (5 YEAR WARRANTY)<br>P/N 911HL000000001 | $ 1,000.00 | $ 20,000.00 |",
     "|  |  | **Printer BTP** |  |  |",
-    "| 2 | 10 | BTP PRINTER TK180 METAL NON CUTTER (5 YEAR WARRANTY) · P/N 911HL000000001 | $ 1,000.00 | $ 10,000.00 |",
+    "| 2 | 10 | BTP PRINTER TK180 METAL NON CUTTER (5 YEAR WARRANTY)<br>P/N 911HL000000001 | $ 1,000.00 | $ 10,000.00 |",
     "|  |  | **Total price (Ex-work Singapore)** |  | **$ 30,000.00** |",
   ].join("\n"));
   const items = plain(r.items).filter((i) => i.no);
@@ -38,8 +38,8 @@ test("CUSTOM invoice: long first line kept, accessories without a price keep the
     "| NO | QTY. | DESCRIPTION | UNIT PRICE (USD) | TOTAL PRICE (USD) |",
     "|  |  | Supply of CUSTOM TK180 Metal Printers and accessories as Refer to your PO# No. 5000000001 |  |  |",
     "|  |  | **Printer** |  |  |",
-    "| 1 | 5 | ATB : TK180 METAL with AUTOCUTTER (5 years warranty) · P/N 911HL000000002 | $ 1,100.00 | $ 5,500.00 |",
-    "|  |  | TK180 USB cable · P/N 26500000000001 |  |  |",
+    "| 1 | 5 | ATB : TK180 METAL with AUTOCUTTER (5 years warranty)<br>P/N 911HL000000002 | $ 1,100.00 | $ 5,500.00 |",
+    "|  |  | TK180 USB cable<br>P/N 26500000000001 |  |  |",
     "|  |  | **Total DDP (Door to Door)** |  | **$ 5,500.00** |",
   ].join("\n"));
   assert.match(sb.trkPoSummary(r), /^Invoice number: IV26099-XI-EXAMPLE\nCustomer PO: 5000000001\n\| NO \| QTY\. \|/);
@@ -51,7 +51,7 @@ test("heading over three lines, description beside a number centred on two lines
   assert.equal(sb.trkPoItemTable(r), [
     "| NO | QTY. | DESCRIPTION | NET UNIT PRICE (IDR) | TOTAL PRICE (IDR) |",
     "|  |  | **ATB Printer** |  |  |",
-    "| 1 | 10 | TK180 RS232/USB Plastic casing NO CUTTER · P/N 911HL000000003 | IDR 1,000,000.00 | IDR 10,000,000.00 |",
+    "| 1 | 10 | TK180 RS232/USB Plastic casing NO CUTTER<br>P/N 911HL000000003 | IDR 1,000,000.00 | IDR 10,000,000.00 |",
     "|  |  | **Total Nett Including PPN 11%** |  | **IDR 11,100,000.00** |",
   ].join("\n"));
 });
@@ -80,9 +80,10 @@ test("English words that are also in the Indonesian glossary are left alone", ()
   for (const s of ["Air filter for KPM180", "API cable", "Panel mount kit", "Alarm unit"]) assert.equal(sb.poToEnglish(s), "", s);
 });
 
-test("trkLines: a group heading is one bold line across the table, totals keep their columns", async () => {
+test("trkLines: group heading across the table, part number beside the name, totals keep their columns", async () => {
   const sb = loadWithTracker();
   const html = sb.trkLines(sb.trkPoItemTable(await readPo(sb, F.CUSTOM_QUOTE, "q.pdf")));
   assert.match(html, /<tr class='grp'><td colspan='5'><strong>Printer ATB<\/strong><\/td><\/tr>/);
+  assert.match(html, /<td>ATB PRINTER TK180 METAL NON CUTTER \(5 YEAR WARRANTY\) <span class='sub'>P\/N 911HL000000001<\/span><\/td><td class='num'>\$ 1,000.00<\/td>/);
   assert.match(html, /<tr class='tot'><td colspan='3'><strong>Total price \(Ex-work Singapore\)<\/strong><\/td><td><\/td><td class='num'><strong>\$ 30,000.00<\/strong><\/td><\/tr>/);
 });
