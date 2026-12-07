@@ -16,11 +16,14 @@
 -- Sign In / Providers), otherwise anyone could create an account with
 -- the public key.
 --
--- Not created here: transactions, buying_prices, spares, projects,
--- line_items and others (Notes) were made by hand in the Supabase table
--- editor before setup files existed, and their exact definitions were
--- never written down. This file only adds later columns to them (if the
--- table exists). Their access rules are still covered by section 9.
+-- NOT CREATED HERE (TODO): models, transactions, buying_prices, spares,
+-- projects, line_items and others (Notes) were made by hand in the
+-- Supabase table editor before setup files existed, and their exact
+-- definitions were never written down. A new project set up from this
+-- file alone will be missing them. To fill the gap, export their schema
+-- from Supabase (Database -> Tables, or `supabase db dump --schema-only`)
+-- and add a section per table. Until then this file only adds later
+-- columns to "others" (if it exists); section 7 still locks all of them.
 -- =====================================================================
 
 
