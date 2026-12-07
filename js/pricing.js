@@ -181,7 +181,7 @@ function renderPricing(){
     [["calc","Calculator"],["list","Price list"],["rules","Pricing rules"]].map(function(v){
       return "<button class='trk-chip"+(PR_VIEW===v[0]?" active":"")+"' onclick='prSetView(\""+v[0]+"\")'>"+v[1]+"</button>";
     }).join("")+"</div>"+prSheetsHtml()+"</div>";
-  var banner=PR_MISSING?"<div class='pr-banner'>Using the built-in rules from your Excel sheets. To edit and save rules for the whole team, run <b>pricing-setup.sql</b> once in the Supabase SQL editor, then reload.</div>":"";
+  var banner=PR_MISSING?"<div class='pr-banner'>Using the built-in rules from your Excel sheets. To edit and save rules for the whole team, run <b>supabase/setup.sql</b> once in the Supabase SQL editor, then reload.</div>":"";
   var body=PR_VIEW==="list"?prListHtml():PR_VIEW==="rules"?prRulesHtml():prCalcHtml();
   content.innerHTML="<div class='pr-wrap'>"+chips+banner+body+"</div>";
   if(PR_VIEW==="calc")prUpdateCalc();
@@ -506,7 +506,7 @@ function prRuleNew(){
   renderPricing();
 }
 async function prRuleSave(id){
-  if(PR_MISSING){alert("Run pricing-setup.sql in Supabase first — rules can't be saved until the table exists.");return;}
+  if(PR_MISSING){alert("Run supabase/setup.sql in Supabase first — rules can't be saved until the table exists.");return;}
   var d=prDraft(id);if(!d)return;
   if(!d.name.trim()){alert("Give the rule a name.");return;}
   d.tiers.sort(function(a,b){return (a.min||0)-(b.min||0);});
@@ -582,7 +582,7 @@ function prRuleCard(p){
       "<button class='delete-btn' style='font-size:12px;padding:7px 12px' onclick='prRuleDelete("+idq+")'>Delete</button>"+
       "<span id='pr-dirty-"+prEsc(id)+"' style='display:"+(dirty?"contents":"none")+"'>"+
         "<button class='btn-cancel' onclick='prRuleReset("+idq+")'>Discard</button>"+
-        "<button class='btn-save' onclick='prRuleSave("+idq+")'"+(PR_MISSING?" disabled title='Run pricing-setup.sql first'":"")+">Save rule</button>"+
+        "<button class='btn-save' onclick='prRuleSave("+idq+")'"+(PR_MISSING?" disabled title='Run supabase/setup.sql first'":"")+">Save rule</button>"+
       "</span>"+
     "</div></div>";
 }

@@ -1,7 +1,7 @@
 /* ============================================================
    NOTE CATEGORIES — "CUSTOM visits", "POSIVA updates", ... on the
    Notes page. A category is just a name on the note (others.category,
-   notes-category-setup.sql): it exists as long as a note uses it, and a
+   supabase/setup.sql): it exists as long as a note uses it, and a
    note without one is a plain note. Until that column exists nothing
    here is shown and nothing about notes changes.
    ============================================================ */
@@ -191,7 +191,7 @@ async function ntDateSet(i,inp){
 
 /* ============================================================
    NOTE FOLLOW-UPS — an optional follow-up date on a note
-   (others.follow_up, notes-followup-setup.sql). It shows on the note and
+   (others.follow_up, supabase/setup.sql). It shows on the note and
    on the Today page: due or overdue, or coming up this week. "Done" takes
    it off. Until that column exists nothing here is shown.
    ============================================================ */
