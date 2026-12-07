@@ -77,16 +77,27 @@ function trkTableHtml(rows){
     if(!cl&&x&&cells[i].slice(0,x).every(function(o){return o==="^";}))cl="in";
     return "<"+tag+(cl?" class='"+cl+"'":"")+rs+">"+c.split(/\s*<br>\s*/i).map(function(p,n){return n?"<span class='sub'>"+fmtInline(trkEsc(p))+"</span>":fmtInline(trkEsc(p));}).join(" ")+"</"+tag+">";
   };
-  return "<div class='txt-tbl-wrap'><table class='txt-tbl'><thead><tr>"+cells[0].map(function(c,x){return td(c,"th",0,x);}).join("")+"</tr></thead><tbody>"+
+  /* a long table shows its first rows (and the totals) until "Show all" is pressed */
+  var nb=cells.length-1,cut=TRK_TBL_FOLD;
+  /* not in the middle of a merged cell */
+  while(cut<nb&&cells[cut+1].some(function(c){return c==="^";}))cut++;
+  var fold=nb>cut+4;
+  return "<div class='txt-tbl-wrap"+(fold?" fold":"")+"'><table class='txt-tbl'><thead><tr>"+cells[0].map(function(c,x){return td(c,"th",0,x);}).join("")+"</tr></thead><tbody>"+
     cells.slice(1).map(function(r,j){
-      var i=j+1;
+      var i=j+1,mo=fold&&j>=cut?" more":"";
       /* a total row ("|  | **TOTAL** | 1,000 |"): the bold label spans the empty cells before it */
       var k=0;while(k<r.length-1&&!r[k])k++;
       /* a group heading ("|  |  | **Printer ATB** |  |  |"): one bold line across the table */
-      if(/^\*\*.*\*\*$/.test(r[k])&&r.every(function(c,j){return j===k||!c;}))return "<tr class='grp'><td colspan='"+r.length+"'>"+fmtInline(trkEsc(r[k]))+"</td></tr>";
+      if(/^\*\*.*\*\*$/.test(r[k])&&r.every(function(c,j){return j===k||!c;}))return "<tr class='grp"+mo+"'><td colspan='"+r.length+"'>"+fmtInline(trkEsc(r[k]))+"</td></tr>";
       if(k>0&&k<r.length-1&&/^\*\*.*\*\*$/.test(r[k]))return "<tr class='tot'><td colspan='"+(k+1)+"'>"+fmtInline(trkEsc(r[k]))+"</td>"+r.slice(k+1).map(function(c,x){return td(c,"td",i,k+1+x);}).join("")+"</tr>";
-      return "<tr>"+r.map(function(c,x){return td(c,"td",i,x);}).join("")+"</tr>";
-    }).join("")+"</tbody></table></div>";
+      return "<tr"+(mo?" class='more'":"")+">"+r.map(function(c,x){return td(c,"td",i,x);}).join("")+"</tr>";
+    }).join("")+"</tbody></table>"+(fold?"<button type='button' class='txt-tbl-more' onclick='trkTblFold(this,event)'>Show all "+nb+" rows</button>":"")+"</div>";
+}
+var TRK_TBL_FOLD=10;
+function trkTblFold(b,e){
+  if(e){e.stopPropagation();e.preventDefault();}
+  var w=b.parentNode,open=w.classList.toggle("open");
+  b.textContent=open?"Show less":"Show all "+w.querySelectorAll("tbody tr").length+" rows";
 }
 function trkLines(s){
   var src=fmtSpan(s).split("\n"),out=[];

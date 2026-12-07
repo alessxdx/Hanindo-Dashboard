@@ -42,7 +42,7 @@ async function poReadCells(file){
         else cells.push({x0:it.x,x1:it.x+it.w,text:it.s,h:it.h,parts:[{x0:it.x,x1:it.x+it.w,s:it.s}]});
       });
       cells.forEach(function(c){c.text=c.text.replace(/\s+/g," ").trim();c.y=r.y;c.row=rows.length;});
-      rows.push({y:r.y,h:r.h,cells:cells.filter(function(c){return c.text;}),text:cells.map(function(c){return c.text;}).join("  ")});
+      rows.push({y:r.y,h:r.h,page:p,cells:cells.filter(function(c){return c.text;}),text:cells.map(function(c){return c.text;}).join("  ")});
     });
     yOff+=vp.height+40;
   }
@@ -422,16 +422,36 @@ function poReadTable(R){
   };
   var T={head:H.map(function(c){return c.text;}),noCol:noCol,descCol:descCol,amtCol:amtCol,rows:[]};
   var lastY=R.rows[last].y,lastH=R.rows[last].h,inTotals=false,prevY=null,midMerged=false;
-  for(var r=last+1;r<R.rows.length&&T.rows.length<60;r++){
+  var pg=function(x){return (x&&x.page)||0;},lastPage=pg(R.rows[last]),pageCont=false;
+  var isHead=function(rw){var cs=rw.cells.map(function(c){return c.text;});return cs.some(function(t){return PO_TH_NO.test(t);})&&cs.some(function(t){return PO_TH_DESC.test(t);});};
+  for(var r=last+1;r<R.rows.length&&T.rows.length<200;r++){
     var row=R.rows[r];
+    if(pg(row)>lastPage){
+      /* the table goes on over the page: skip the heading if it is printed again there */
+      lastPage=pg(row);pageCont=true;
+      for(var q=r;q<R.rows.length&&q<r+12&&pg(R.rows[q])===lastPage;q++)if(isHead(R.rows[q]))break;
+      if(q<R.rows.length&&pg(R.rows[q])===lastPage&&isHead(R.rows[q])){
+        var hy=R.rows[q].y,hh=R.rows[q].h;
+        while(q+1<R.rows.length&&R.rows[q+1].y-hy<=hh*1.6&&!R.rows[q+1].cells.some(function(c){return c.text.length>22||/\d{2,}/.test(c.text);}))q++;
+        r=q;lastY=R.rows[q].y;lastH=R.rows[q].h;continue;
+      }
+      lastY=row.y;lastH=row.h;
+    }
     /* the first row may sit well below the heading */
-    if(row.y-lastY>Math.max(Math.max(lastH,row.h)*(T.rows.length?3:6),32))break;
+    else if(row.y-lastY>Math.max(Math.max(lastH,row.h)*(T.rows.length?3:6),32)){
+      /* a page footer ("Page 1 of 2") before the table goes on over the page */
+      var nx=r;while(nx<R.rows.length&&pg(R.rows[nx])===pg(row))nx++;
+      if(nx<R.rows.length&&nx-r<=3&&R.rows.slice(r,nx).every(function(rw){return !/\d[.,]\d{2}\b/.test(rw.text);})){r=nx-1;continue;}
+      break;
+    }
     if(!row.cells.length)continue;
     var cells=H.map(function(){return "";});
     row.cells.forEach(function(c){var j=colOf(c);cells[j]=(cells[j]?cells[j]+" ":"")+c.text;});
     var label=row.cells[0].text;
     if(/^(?:terbilang|catatan|note|pricing|remarks?)\b/i.test(label))break;
     var amtCells=cells.filter(function(t,j){return j!==descCol&&j!==noCol&&poAmounts(t).length;});
+    /* the first line on a new page must look like the table going on */
+    if(pageCont){pageCont=false;if(!cells[noCol]&&!amtCells.length&&!/^\(?\d+[.)]\s/.test(cells[descCol]))break;}
     /* TOTAL / PPN 11% / GRAND TOTAL: the label goes in the description column */
     var lab=row.cells.find(function(c){return PO_TBL_STOP.test(c.text);});
     if(lab&&!cells[noCol]&&row.cells.indexOf(lab)<=1){

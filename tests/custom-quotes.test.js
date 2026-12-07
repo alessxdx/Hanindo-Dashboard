@@ -87,3 +87,55 @@ test("trkLines: group heading across the table, part number beside the name, tot
   assert.match(html, /<td>ATB PRINTER TK180 METAL NON CUTTER \(5 YEAR WARRANTY\) <span class='sub'>P\/N 911HL000000001<\/span><\/td><td class='num'>\$ 1,000.00<\/td>/);
   assert.match(html, /<tr class='tot'><td colspan='3'><strong>Total price \(Ex-work Singapore\)<\/strong><\/td><td><\/td><td class='num'><strong>\$ 30,000.00<\/strong><\/td><\/tr>/);
 });
+
+test("CUSTOM quotation over two pages: rows on page 2 are kept", async () => {
+  const sb = loadReaders();
+  const r = await readPo(sb, F.CUSTOM_TWO_PAGES, "Q26097-XI-EXAMPLE.pdf");
+  assert.equal(r.total, 230);
+  assert.equal(sb.trkPoItemTable(r), [
+    "| NO | QTY. | DESCRIPTION | UNIT PRICE (USD) | TOTAL PRICE (USD) |",
+    "|  |  | 1) For SN# AAA0000000001 |  |  |",
+    "| a | 1 | Thermal Head<br>P/N 2C000000000001 | $ 100.00 | $ 100.00 |",
+    "| b | 1 | Labour and service charge | $ 40.00 | $ 40.00 |",
+    "|  |  | 2) For SN# AAA0000000002 |  |  |",
+    "| a | 1 | Autocutter<br>P/N 9B0000000001 | $ 90.00 | $ 90.00 |",
+    "|  |  | **Total price (Ex-work Singapore)** |  | **$ 230.00** |",
+  ].join("\n"));
+});
+
+test("page footer and repeated heading are skipped; a terms page is not read as rows", async () => {
+  const sb = loadReaders();
+  const r = await readPo(sb, F.CUSTOM_REPEAT_HEAD, "Q26096-XI-EXAMPLE.pdf");
+  assert.equal(sb.trkPoItemTable(r), [
+    "| NO | QTY. | DESCRIPTION | UNIT PRICE (USD) | TOTAL PRICE (USD) |",
+    "| 1 | 1 | Thermal Head | $ 100.00 | $ 100.00 |",
+    "| 2 | 1 | Autocutter | $ 90.00 | $ 90.00 |",
+    "|  |  | **Total price (Ex-work Singapore)** |  | **$ 190.00** |",
+  ].join("\n"));
+  const t = await readPo(loadReaders(), F.CUSTOM_TERMS_PAGE, "Q26095-XI-EXAMPLE.pdf");
+  assert.deepEqual(plain(t.table.rows).map((x) => x.cells[0]), ["1", "2"]);
+});
+
+test("trkLines: a long table shows 10 rows and the total, with a Show all button", () => {
+  const sb = loadWithTracker();
+  const rows = ["| NO | DESCRIPTION | PRICE |"];
+  for (let i = 1; i <= 20; i++) rows.push("| " + i + " | Item " + i + " | 1.00 |");
+  rows.push("|  | **TOTAL** | **20.00** |");
+  const html = sb.trkLines(rows.join("\n"));
+  assert.match(html, /class='txt-tbl-wrap fold'/);
+  assert.equal((html.match(/<tr class='more'>/g) || []).length, 10);
+  assert.match(html, /<tr class='tot'>/);
+  assert.match(html, />Show all 21 rows</);
+  const short = sb.trkLines(rows.slice(0, 12).join("\n"));
+  assert.doesNotMatch(short, /fold|Show all/);
+});
+
+test("trkLines: a long table does not fold in the middle of a merged cell", () => {
+  const sb = loadWithTracker();
+  const rows = ["| SN | PART |"];
+  for (let i = 1; i <= 8; i++) rows.push("| S" + i + " | P" + i + " |");
+  rows.push("| S9 | P9a |", "| ^ | P9b |", "| ^ | P9c |");
+  for (let i = 10; i <= 16; i++) rows.push("| S" + i + " | P" + i + " |");
+  const html = sb.trkLines(rows.join("\n"));
+  assert.equal((html.match(/<tr class='more'>/g) || []).length, 7);
+});

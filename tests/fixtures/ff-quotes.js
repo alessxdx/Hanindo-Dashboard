@@ -167,3 +167,47 @@ const BILINGUAL = [
 ];
 
 Object.assign(module.exports, { CUSTOM_QUOTE, CUSTOM_INVOICE, CUSTOM_SPLIT_HEAD, CUSTOMER_FORM, BILINGUAL });
+
+/* a repair quotation running over two pages: groups "1) For SN# ...", lettered rows */
+const ITEM = (no, desc, price) => [[61, no], [95, "1"], [125, desc], [388, "$"], [450, price], [499, "$"], [527, price]];
+const CUSTOM_TWO_PAGES = [
+  ...CUSTOM_HEAD("Q26097-XI-EXAMPLE"),
+  [[58, "No"], [92, "Qty."], [231, "Description"], [403, "Unit Price (USD)"], [498, "Total Price (USD)"]],
+  [[46, "1) For SN# AAA0000000001"]],
+  ITEM("a", "Thermal Head", "100.00"),
+  [[125, "Part # 2C000000000001"]],
+  ITEM("b", "Labour and service charge", "40.00"),
+  "\f",
+  [[46, "2) For SN# AAA0000000002"]],
+  ITEM("a", "Autocutter", "90.00"),
+  [[125, "Part # 9B0000000001"]],
+  [[300, "Total price (Ex-work Singapore) :"], [499, "$"], [527, "230.00"]],
+  null,
+  [[46, "Pricing :"]],
+];
+
+/* page footer on page 1, the heading printed again on page 2 */
+const CUSTOM_REPEAT_HEAD = [
+  ...CUSTOM_HEAD("Q26096-XI-EXAMPLE"),
+  [[58, "No"], [92, "Qty."], [231, "Description"], [403, "Unit Price (USD)"], [498, "Total Price (USD)"]],
+  ITEM("1", "Thermal Head", "100.00"),
+  null, null, null, null,
+  [[260, "Page 1 of 2"]],
+  "\f",
+  [[58, "No"], [92, "Qty."], [231, "Description"], [403, "Unit Price (USD)"], [498, "Total Price (USD)"]],
+  ITEM("2", "Autocutter", "90.00"),
+  [[300, "Total price (Ex-work Singapore) :"], [499, "$"], [527, "190.00"]],
+];
+
+/* the table ends on page 1; page 2 is the terms, not more rows */
+const CUSTOM_TERMS_PAGE = [
+  ...CUSTOM_HEAD("Q26095-XI-EXAMPLE"),
+  [[58, "No"], [92, "Qty."], [231, "Description"], [403, "Unit Price (USD)"], [498, "Total Price (USD)"]],
+  ITEM("1", "Thermal Head", "100.00"),
+  ITEM("2", "Autocutter", "90.00"),
+  "\f",
+  [[46, "Validity"], [125, "30 days"]],
+  [[46, "Delivery"], [125, "2 weeks"]],
+];
+
+Object.assign(module.exports, { CUSTOM_TWO_PAGES, CUSTOM_REPEAT_HEAD, CUSTOM_TERMS_PAGE });
