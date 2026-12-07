@@ -1161,14 +1161,15 @@ details.others-sec:not([open]) > summary{border-bottom:none}
 .trk-tl-details{font-size:16px;color:var(--text);line-height:1.7;margin-top:6px}
 .txt-ln{--li-in:16px;--li-mk:1.3em;--li-gap:.4em;min-height:1em;overflow-wrap:anywhere}
 .txt-tbl-wrap{overflow-x:auto;margin:6px 0}
-.txt-tbl{border-collapse:collapse;font-size:.92em;line-height:1.45;min-width:min(100%,520px)}
-.txt-tbl th,.txt-tbl td{border:1px solid var(--border-strong,#c3c7cf);padding:4px 10px;text-align:left;vertical-align:top}
+.txt-tbl{width:auto;border-collapse:collapse;font-size:.82em;line-height:1.35;min-width:min(100%,520px)}
+.txt-tbl th,.txt-tbl td{border:1px solid var(--border-strong,#c3c7cf);padding:3px 8px;text-align:left;vertical-align:top}
 .txt-tbl th{font-weight:700;text-align:center}
 .txt-tbl th:first-child{white-space:nowrap}
 .txt-tbl td:first-child{text-align:center;white-space:nowrap}
 .txt-tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .txt-tbl tr.tot td:first-child{text-align:center}
 .txt-tbl td.mid{vertical-align:middle}
+.txt-tbl .sub{color:var(--text-muted);font-size:.9em;margin-left:.5em;white-space:nowrap}
 .txt-tbl td.in{text-align:left;white-space:normal}
 .txt-tbl tbody tr:last-child td{border-bottom:1px solid var(--border-strong,#c3c7cf)}
 .txt-li{display:flex;align-items:baseline;gap:var(--li-gap);margin-left:var(--li-in)}
