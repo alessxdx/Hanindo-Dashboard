@@ -57,8 +57,9 @@ function poCurOf(s){
   var m=String(s).match(/\b(IDR|USD|SGD|RMB|CNY|EUR|MYR|PHP|AUD|THB|VND|JPY|HKD|GBP)\b/i);
   if(m){var c=m[1].toUpperCase();return c==="CNY"?"RMB":c;}
   if(/\bRp\.?\s*\d|\bRp\b|Rupiah/i.test(s))return "IDR";
-  if(/S\$/.test(s))return "SGD";
+  /* US$ before S$: "US$" also contains "S$" */
   if(/US\$/.test(s))return "USD";
+  if(/S\$/.test(s))return "SGD";
   if(/€/.test(s))return "EUR";
   if(/[¥￥]|\bYuan\b/i.test(s))return "RMB";
   if(/\bRM\s*\d/.test(s))return "MYR";
@@ -239,6 +240,203 @@ function poInSupplierBlock(R,L){
   return false;
 }
 
+/* ---------- price table (NO / DESKRIPSI / HARGA) ---------- */
+/* Indonesian words and phrases in quotation tables, in English. Phrases
+   come first so "peralatan utama" reads "main equipment", not
+   "equipment main". English words are left as they are. */
+var PO_ID_EN=[
+  ["alat pemadam api ringan","portable fire extinguisher"],["tidak termasuk","excluding"],["tenaga kerja","labour"],
+  ["deskripsi pekerjaan","description of works"],["uraian pekerjaan","description of works"],["peralatan utama","main equipment"],["deteksi kebakaran","fire detection"],["alarm kebakaran","fire alarm"],["hasil pengecekan","inspection results"],["hasil pemeriksaan","inspection results"],["hasil","results"],["perangkat deteksi","detection devices"],["material bantu","auxiliary materials"],
+  ["bahan bantu","auxiliary materials"],["alat bantu","tools"],["pompa listrik","electric pump"],["pompa diesel","diesel pump"],
+  ["pompa jockey","jockey pump"],["ruang pompa","pump room"],["rumah pompa","pump house"],["kotak hidran","hydrant box"],
+  ["pilar hidran","hydrant pillar"],["katup pengaman","safety valve"],["jalur evakuasi","evacuation route"],
+  ["lampu darurat","emergency light"],["pintu darurat","emergency door"],["tangga darurat","emergency stairs"],
+  ["detektor asap","smoke detector"],["detektor panas","heat detector"],["tombol darurat","emergency button"],
+  ["gambar kerja","shop drawings"],["laporan akhir","final report"],["uji fungsi","function test"],["test fungsi","function test"],["fungsi","function"],["arsip","archive"],["uji coba","trial run"],
+  ["biaya pengiriman","delivery cost"],["biaya transportasi","transport cost"],["dan lain-lain","etc."],["dan lain lain","etc."],
+  ["harga satuan","unit price"],["harga material","material price"],["harga jasa","service price"],["deskripsi","description"],["uraian","description"],["satuan","unit"],["harga","price"],["pembulatan","rounding"],["potongan","discount"],["diskon","discount"],
+  ["administrasi","administration"],["normalisasi","normalisation"],["laboratorium","laboratory"],["konsultasi","consultation"],["operasional","operational"],
+  ["perencanaan","planning"],["desain","design"],["pengawasan","supervision"],["komisioning","commissioning"],["sertifikasi","certification"],
+  ["integrasi","integration"],["modifikasi","modification"],["relokasi","relocation"],["mekanikal","mechanical"],["elektrikal","electrical"],
+  ["persiapan","preparation"],["pengetesan","testing"],["pengujian","testing"],["pemasangan","installation"],["instalasi","installation"],
+  ["pekerjaan","works"],["pengecekan","inspection"],["pemeriksaan","inspection"],["perbaikan","repair"],["penggantian","replacement"],
+  ["perawatan","maintenance"],["pemeliharaan","maintenance"],["pembongkaran","dismantling"],["pengadaan","procurement"],
+  ["penyediaan","supply"],["pengiriman","delivery"],["mobilisasi","mobilisation"],["demobilisasi","demobilisation"],
+  ["revitalisasi","revitalisation"],["pelatihan","training"],["dokumentasi","documentation"],["laporan","report"],["gambar","drawings"],
+  ["peralatan","equipment"],["perangkat","devices"],["alat","tools"],["bahan","materials"],["kabel","cable"],["pipa","pipe"],
+  ["pompa","pump"],["listrik","electric"],["deteksi","detection"],["detektor","detector"],["kebakaran","fire"],["pemadam","extinguisher"],
+  ["api","fire"],["asap","smoke"],["panas","heat"],["hidran","hydrant"],["katup","valve"],["selang","hose"],["kotak","box"],
+  ["tangki","tank"],["air","water"],["busa","foam"],["sambungan","connection"],["rangka","frame"],["dudukan","bracket"],
+  ["tombol","button"],["lampu","light"],["sirene","siren"],["sirine","siren"],["darurat","emergency"],["evakuasi","evacuation"],
+  ["tanda","sign"],["rambu","sign"],["otomatis","automatic"],["sistem","system"],["jasa","service"],["biaya","cost"],
+  ["utama","main"],["tambahan","additional"],["cadangan","spare"],["lainnya","others"],["baru","new"],["lama","existing"],
+  ["bantu","auxiliary"],["lantai","floor"],["gedung","building"],["ruang","room"],["ruangan","room"],["gudang","warehouse"],
+  ["kantor","office"],["pabrik","factory"],["area","area"],["garansi","warranty"],["bulan","month"],["tahun","year"],["hari","day"],
+  ["jumlah","total"],["termasuk","including"],["sesuai","according to"],["dan","and"],["serta","and"],["atau","or"],["untuk","for"],["dengan","with"],
+  ["pada","at"],["dari","from"],["ke","to"],["di","at"]
+];
+/* Indonesian puts the main word first ("pompa hydrant" = hydrant pump,
+   "gedung administrasi" = administration building): these head words move
+   behind the words that follow them. Activity words get "of" instead
+   ("pengecekan MCFA" = inspection of MCFA). Adjectives after a noun
+   ("material bantu") move in front of it. */
+var PO_ID_HEAD=/^(?:pekerjaan|gedung|ruang|ruangan|kantor|gudang|pabrik|rumah|pompa|kabel|pipa|sistem|panel|hasil|laporan|area|kotak|tangki|biaya|jasa)$/i;
+var PO_ID_ACT=/^(?:pengecekan|pemeriksaan|pemasangan|perbaikan|penggantian|perawatan|pemeliharaan|pengadaan|penyediaan|pengiriman|pembongkaran|pengujian|pengetesan|normalisasi|revitalisasi|instalasi|relokasi|modifikasi|pengawasan|perencanaan)$/i;
+var PO_ID_ADJ=/^(?:utama|tambahan|baru|lama|cadangan|otomatis|bantu|lainnya)$/i;
+var PO_ID_MAP=null;
+function poIdWord(w){return w.charAt(0)==="\u0003"||PO_ID_MAP.hasOwnProperty(w.toLowerCase());}
+function poIdOrder(W){
+  /* W: words of one segment (no commas, no "dan"). Returns the words reordered; "\u0002of" marks an added "of" */
+  for(var i=1;i<W.length;i++)if(PO_ID_ADJ.test(W[i])&&!PO_ID_ADJ.test(W[i-1])&&!/\d/.test(W[i-1])){var t=W[i];W[i]=W[i-1];W[i-1]=t;}
+  var go=function(W){
+    for(var i=0;i<W.length-1;i++){
+      var w=W[i],nx=W[i+1];
+      if(/^\d/.test(nx))continue;
+      if(PO_ID_ACT.test(w))return W.slice(0,i+1).concat(["\u0002"+(w===w.toUpperCase()?"OF":"of")],go(W.slice(i+1)));
+      /* "area" is English too: only when an Indonesian word follows */
+      if(PO_ID_HEAD.test(w)&&(!/^area$/i.test(w)||poIdWord(nx))){
+        var rest=go(W.slice(i+1));
+        return W.slice(0,i).concat(rest,[w]);
+      }
+    }
+    return W;
+  };
+  return go(W);
+}
+/* Indonesian to English with the glossary; "" when nothing changed (already English) */
+function poToEnglish(s){
+  s=String(s||"");
+  if(!PO_ID_MAP){PO_ID_MAP={};PO_ID_EN.forEach(function(e){if(!PO_ID_MAP.hasOwnProperty(e[0]))PO_ID_MAP[e[0]]=e[1];});}
+  var caseLike=function(src,en){
+    if(src===src.toUpperCase()&&/[A-Z]/.test(src))return en.toUpperCase();
+    if(/^[A-Z]/.test(src))return en.charAt(0).toUpperCase()+en.slice(1);
+    return en;
+  };
+  /* segments: runs of words between punctuation and "dan" / "serta" / "atau" */
+  var parts=s.split(/(\s*[,;:()\/&+]\s*|\s+(?:dan|serta|atau|and|or)\s+)/i);
+  var hit=false;
+  var out=parts.map(function(part,pi){
+    if(pi%2===1){
+      var m=part.match(/^(\s+)(dan|serta|atau)(\s+)$/i);
+      if(m){hit=true;return m[1]+caseLike(m[2],m[2].toLowerCase()==="atau"?"or":"and")+m[3];}
+      return part;
+    }
+    var lead=part.match(/^\s*/)[0],trail=part.match(/\s*$/)[0];
+    var W=part.trim()?part.trim().split(/\s+/):[];
+    if(!W.length)return part;
+    if(!W.some(poIdWord))return part;
+    /* phrases first ("peralatan utama" = main equipment), kept as one piece */
+    var P=[];
+    for(var j=0;j<W.length;){
+      var got=false;
+      for(var n=Math.min(4,W.length-j);n>=2&&!got;n--){
+        var k=W.slice(j,j+n).join(" ").toLowerCase();
+        if(PO_ID_MAP.hasOwnProperty(k)){P.push("\u0003"+caseLike(W[j],PO_ID_MAP[k]));j+=n;got=true;}
+      }
+      if(!got)P.push(W[j++]);
+    }
+    var O=poIdOrder(P),R=[];
+    for(var i=0;i<O.length;){
+      if(O[i].charAt(0)==="\u0002"||O[i].charAt(0)==="\u0003"){R.push(O[i].slice(1));i++;continue;}
+      var done=false;
+      for(var n=Math.min(4,O.length-i);n>=1&&!done;n--){
+        var ph=O.slice(i,i+n);
+        if(ph.some(function(x){return /^[\u0002\u0003]/.test(x);}))continue;
+        var key=ph.join(" ").toLowerCase();
+        if(PO_ID_MAP.hasOwnProperty(key)){R.push(caseLike(ph[0],PO_ID_MAP[key]));i+=n;done=true;}
+      }
+      if(!done){R.push(O[i]);i++;}
+    }
+    var t=R.join(" ");
+    if(t!==part.trim())hit=true;
+    return lead+t+trail;
+  }).join("");
+  return hit&&out.toLowerCase()!==s.toLowerCase()?out:"";
+}
+/* the rows of a price table: a heading row (NO / DESKRIPSI|DESCRIPTION / HARGA|PRICE),
+   then numbered rows, lettered sub-rows ("A. ELECTRIC PUMP") and headings without a
+   price, until TOTAL / PPN / Terbilang. Each row: {no, desc, en, amount} */
+var PO_TBL_STOP=/^(?:sub\s*-?\s*total|grand\s*total|total|jumlah|ppn|pph|vat|gst|tax|dpp|pajak|diskon|discount|potongan|pembulatan|rounding|terbilang|catatan|note)\b/i;
+var PO_TH_NO=/^(?:no\.?|item)$/i;
+var PO_TH_DESC=/^(?:deskripsi(?:\s*pekerjaan)?|description|uraian|keterangan|nama\s*barang|item\s*description|uraian\s*pekerjaan)$/i;
+var PO_TH_AMT=/^(?:harga|price|jumlah|amount|total|nilai|unit\s*price|total\s*price|total\s*harga|harga\s*\S+(?:\s*\S+)?)$/i;
+/* the price table, column by column like the PDF: the heading row
+   (NO / DESKRIPSI / ... / HARGA), then each row's cells under the heading
+   they sit under, until the TOTAL / PPN / GRAND TOTAL rows end it.
+   Returns null when there is no such table. */
+function poReadTable(R){
+  var hi=-1;
+  for(var i=0;i<R.rows.length&&hi<0;i++){
+    var cs=R.rows[i].cells.map(function(c){return c.text;});
+    if(cs.some(function(t){return PO_TH_NO.test(t);})&&cs.some(function(t){return PO_TH_DESC.test(t);})&&cs.some(function(t){return PO_TH_AMT.test(t);}))hi=i;
+  }
+  if(hi<0)return null;
+  var head=R.rows[hi],H=head.cells;
+  var noCol=H.findIndex(function(c){return PO_TH_NO.test(c.text);});
+  var descCol=H.findIndex(function(c){return PO_TH_DESC.test(c.text);});
+  var amtCol=-1;H.forEach(function(c,j){if(j>descCol&&PO_TH_AMT.test(c.text))amtCol=j;});
+  if(amtCol<0)return null;
+  /* which heading a cell sits under. Headings are often centred over their
+     column while the text under them is not, so: a short number or letter
+     first in the row is NO, text starting left of the end of the DESKRIPSI
+     heading is the description, and the rest goes to the heading it overlaps
+     most (else the nearest one) to the right of the description. */
+  var colOf=function(c,k){
+    if(k===0&&noCol>=0&&noCol<descCol&&c.x1<=H[descCol].x0+2&&/^(?:\d{1,3}\.?|[A-Z][.)]?)$/.test(c.text))return noCol;
+    if(c.x0<H[descCol].x1)return descCol;
+    var best=-1,bo=0;
+    H.forEach(function(h,j){if(j<=descCol)return;var o=Math.min(c.x1,h.x1)-Math.max(c.x0,h.x0);if(o>bo){bo=o;best=j;}});
+    if(best>=0)return best;
+    var mid=(c.x0+c.x1)/2,bd=1e9;
+    H.forEach(function(h,j){if(j<=descCol)return;var d=Math.abs((h.x0+h.x1)/2-mid);if(d<bd){bd=d;best=j;}});
+    return best<0?descCol:best;
+  };
+  var T={head:H.map(function(c){return c.text;}),noCol:noCol,descCol:descCol,amtCol:amtCol,rows:[]};
+  var lastY=head.y,lastH=head.h,inTotals=false;
+  for(var r=hi+1;r<R.rows.length&&T.rows.length<60;r++){
+    var row=R.rows[r];
+    if(row.y-lastY>Math.max(lastH,row.h)*3)break;
+    if(!row.cells.length)continue;
+    var cells=H.map(function(){return "";});
+    row.cells.forEach(function(c,k){var j=colOf(c,k);cells[j]=(cells[j]?cells[j]+" ":"")+c.text;});
+    var label=row.cells[0].text;
+    if(/^(?:terbilang|catatan|note)\b/i.test(label))break;
+    var amtCells=cells.filter(function(t,j){return j!==descCol&&j!==noCol&&poAmounts(t).length;});
+    /* TOTAL / PPN 11% / GRAND TOTAL: the label goes in the description column */
+    if(PO_TBL_STOP.test(label)&&!PO_TH_NO.test(label)&&!/^\d/.test(label)){
+      if(!amtCells.length)break;
+      var tc=H.map(function(){return "";});
+      tc[descCol]=row.cells.filter(function(c){return !poAmounts(c.text).length||PO_TBL_STOP.test(c.text);}).map(function(c){return c.text;}).join(" ");
+      row.cells.forEach(function(c,k){var j=colOf(c,k);if(j>descCol&&poAmounts(c.text).length&&!PO_TBL_STOP.test(c.text))tc[j]=c.text;});
+      T.rows.push({cells:tc,total:true});inTotals=true;lastY=row.y;lastH=row.h;continue;
+    }
+    if(inTotals)break;
+    /* a long sentence without a number or a price is the letter again, not the table */
+    if(!cells[noCol]&&!amtCells.length&&((row.cells.length===1&&label.length>60)||/^[•·▪●○◦*]/.test(cells[descCol])||cells[descCol].length>90))break;
+    if(!cells[descCol]&&!amtCells.length&&!cells[noCol])continue;
+    T.rows.push({cells:cells});
+    lastY=row.y;lastH=row.h;
+  }
+  if(!T.rows.some(function(x){return !x.total&&poAmounts(x.cells[amtCol]).length;}))return null;
+  return T;
+}
+/* the table as simple rows: {no, desc, en, amount} (amount from the right-most price column) */
+function poReadItems(R){
+  var T=poReadTable(R);
+  if(!T)return [];
+  var items=[],totals=[];
+  T.rows.forEach(function(x){
+    var a=poAmounts(x.cells[T.amtCol]);
+    if(x.total){totals.push({label:x.cells[T.descCol],amount:a.length?a[a.length-1].v:null});return;}
+    var it={no:(x.cells[T.noCol]||"").replace(/\.$/,""),desc:x.cells[T.descCol]||"",amount:a.length?a[a.length-1].v:null};
+    var en=poToEnglish(it.desc);if(en)it.en=en;
+    if(!it.no&&/^[A-Za-z][.)]\s/.test(it.desc))it.sub=true;
+    items.push(it);
+  });
+  items.totals=totals;items.table=T;
+  return items;
+}
+
 /* ---------- the reading ---------- */
 async function poReadPdf(file){
   var R=await poReadCells(file);
@@ -336,6 +534,12 @@ async function poReadPdf(file){
       else if(usdRow)res.curSeen=cellOf(usdRow,/\bUSD\b|US\$|US\s*Dollar/i);
     }
     if(B&&Math.abs(B.v-T.v)>0.005&&B.v<T.v)res.beforeTax=B.v;
+    /* "TOTAL" then "PPN 11%" then "GRAND TOTAL": the plain total is before tax */
+    if(!res.beforeTax&&T.k==="totalA")cand.forEach(function(c){
+      if(c.k!=="totalC"||res.beforeTax||!(c.v<T.v))return;
+      var rate=(T.v/c.v-1)*100;
+      if([5,6,7,8,9,10,11,12,13,15,16,17,20].some(function(x){return Math.abs(rate-x)<0.05;}))res.beforeTax=c.v;
+    });
   }
   if(!res.currency){
     /* the code used most in the document */
@@ -413,6 +617,18 @@ async function poReadPdf(file){
     }
   }
   if(res.contact&&!res.contact.name&&!res.contact.email)delete res.contact;
+  var items=poReadItems(R);
+  if(items.length){
+    res.items=items.slice();res.table=items.table;
+    if(items.totals.length)res.itemTotals=items.totals;
+    /* the table's own TOTAL and GRAND TOTAL (= TOTAL + tax) beat a subtotal found elsewhere */
+    var tg=items.totals.filter(function(t){return /grand/i.test(t.label)&&res.total&&Math.abs(t.amount-res.total)<0.005;})[0];
+    var tp=items.totals.filter(function(t){return /^total$/i.test(t.label.trim())&&t.amount<(tg?tg.amount:0);})[0];
+    if(tg&&tp&&[5,6,7,8,9,10,11,12,13,15,16,17,20].some(function(x){return Math.abs((tg.amount/tp.amount-1)*100-x)<0.05;}))res.beforeTax=tp.amount;
+    /* the table's last total is the quoted total and it has no tax row: there is no "before tax" */
+    var lastT=items.totals[items.totals.length-1];
+    if(lastT&&res.total&&Math.abs(lastT.amount-res.total)<0.005&&!items.totals.some(function(t){return /\b(?:ppn|pph|tax|vat|gst|pajak)\b/i.test(t.label);}))delete res.beforeTax;
+  }
   res.found=!!(res.total||res.poNo||res.quoteNo||res.invNo||res.payTerms);
   return res;
 }
@@ -431,6 +647,22 @@ function trkPoReset(){
 }
 function trkPoProj(){return TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});}
 function trkPoMoney(v,cur){return (cur?cur+" ":"")+Number(v).toLocaleString(undefined,{maximumFractionDigits:2});}
+/* "Read" beside a PDF already on the update: read it again and, after
+   asking, replace the details with what it says (for updates saved before
+   the reader knew something, like the price table) */
+async function trkPoRescan(e,i){
+  if(e)e.preventDefault();
+  var a=(typeof TRK_ATT!=="undefined")&&TRK_ATT[i];if(!a)return;
+  var d=document.getElementById("te-details");
+  if(d&&d.value.trim()&&d.value!==TRK_PO_AUTO.details&&!confirm("Replace the details of this update with what is read from "+a.name+"?"))return;
+  var f=a.file;
+  if(!f){
+    try{var r=await fetch(a.url);if(!r.ok)throw new Error("HTTP "+r.status);f=new File([await r.blob()],a.name,{type:"application/pdf"});}
+    catch(err){alert("Could not download "+a.name+": "+err.message);return;}
+  }
+  if(d){d.value="";TRK_PO_AUTO.details="";}
+  return trkPoScan([f]);
+}
 async function trkPoScan(files){
   var f=(files||[]).find(function(f){return /\.pdf$/i.test(f.name||"")||f.type==="application/pdf";});
   if(!f)return;
@@ -452,6 +684,38 @@ async function trkPoScan(files){
 }
 function trkPoClean(s){return String(s).replace(/^[o•\-–*]\s+/,"");}
 function trkPoTermsInSchedule(r){return !!(r.paySchedule&&r.payTerms&&/%/.test(r.payTerms));}
+/* the price table as text lines "| NO | DESCRIPTION | PRICE |", which trkLines
+   shows as a table like the one in the PDF. English first, the Indonesian
+   under it in brackets. */
+function trkPoItemTable(r){
+  var cell=function(s){return String(s||"").replace(/\|/g,"/").trim();};
+  var T=r.table;
+  if(!T){
+    /* older results without columns */
+    T={head:["NO","DESKRIPSI","HARGA"],noCol:0,descCol:1,amtCol:2,rows:r.items.map(function(it){return {cells:[it.no,it.desc,it.amount===null?"":Number(it.amount).toLocaleString("en-US",{maximumFractionDigits:2})]};})};
+  }
+  var head=T.head.map(function(h,j){
+    var en=poToEnglish(h)||h;
+    if(j===T.amtCol&&r.currency&&!/\b[A-Z]{3}\b|\bRp\b/.test(h))en+=" ("+r.currency+")";
+    return cell(en.toUpperCase());
+  });
+  var L=["| "+head.join(" | ")+" |"];
+  T.rows.forEach(function(x){
+    var c=x.cells.map(function(t,j){
+      t=cell(t);
+      if(!t)return "";
+      if(x.total)return "**"+(j===T.descCol?poToEnglish(t)||t:t)+"**";
+      if(j===T.descCol){var en=poToEnglish(t);if(en)return en+" ("+t+")";}
+      return t;
+    });
+    L.push("| "+c.join(" | ")+" |");
+  });
+  return L.join("\n");
+}
+/* one price-table row: "1. Main equipment (Peralatan Utama): IDR 82,371,500" */
+function trkPoItemText(it,cur){
+  return (it.sub?"  ":"")+(it.no?it.no+". ":"")+(it.en?it.en+" ("+it.desc+")":it.desc)+(it.amount!==null?": "+trkPoMoney(it.amount,cur):"");
+}
 /* the text that goes in the update's details */
 function trkPoSummary(r){
   var L=[];
@@ -459,6 +723,7 @@ function trkPoSummary(r){
   if(r.invNo)L.push("Invoice number: "+r.invNo);
   if(r.poNo)L.push(r.isInvoice?"Customer PO: "+r.poNo:"PO number: "+r.poNo);
   if(r.date)L.push((r.isInvoice?"Invoice date: ":"PO date: ")+trkFmtDate(r.date));
+  if(r.items)L.push(trkPoItemTable(r));
   if(r.total)L.push("Total value: "+trkPoMoney(r.total,r.currency)+(r.beforeTax?" (before tax "+trkPoMoney(r.beforeTax,r.currency)+")":""));
   if(r.payTerms&&!trkPoTermsInSchedule(r))L.push("Payment terms: "+trkPoClean(r.payTerms));
   if(r.paySchedule){L.push("Payment schedule:");r.paySchedule.forEach(function(s){L.push("- "+trkPoClean(s));});}
@@ -519,6 +784,7 @@ function trkPoShow(){
       (r.curFromProject?" <span class='te-po-sub'>(no currency on the PDF, the project's is used)</span>":"")+
       (r.totalGuess?" <span class='te-po-warn'>no \"Total\" found, this is the biggest amount: please check</span>":""));
   }
+  if(r.items)h+=row("Items",typeof trkLines==="function"?trkLines(trkPoItemTable(r)):r.items.map(function(it){return "<div>"+trkEsc(trkPoItemText(it,cur).trim())+"</div>";}).join(""));
   if(r.payTerms&&!trkPoTermsInSchedule(r))h+=row("Payment terms",trkEsc(trkPoClean(r.payTerms)));
   if(r.paySchedule)h+=row("Payment schedule",r.paySchedule.map(function(s){return "<div>"+trkEsc(trkPoClean(s))+"</div>";}).join(""));
   h+=row("Delivery",[r.shipTerms?trkEsc(r.shipTerms):"",r.deliveryDate?"by "+trkFmtDate(r.deliveryDate):""].filter(Boolean).join(" &middot; "));

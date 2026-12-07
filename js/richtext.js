@@ -83,6 +83,35 @@ function richRunsToText(lines){
    bulleted lists become "1." / "•" lines, nested lists and quoted blocks
    are indented 4 spaces per level, and bold / italic / underline are kept;
    fonts, colours and sizes are dropped. */
+/* A pasted data table (an email's price list) becomes "| a | b |" lines, which
+   trkLines shows as a table. A cell merged down over several rows (rowspan)
+   writes "^" in the rows below; a cell's own lines are joined with <br>.
+   Layout tables (one column, one row, or a table inside a table, as emails
+   use for signatures and spacing) return null and are read as text. */
+function richTableLines(tbl){
+  var rows=[].filter.call(tbl.rows,function(r){return r.closest("table")===tbl;});
+  if(rows.length<2||tbl.querySelector("table"))return null;
+  var grid=[],wide=0;
+  rows.forEach(function(tr,r){
+    grid[r]=grid[r]||[];
+    var c=0;
+    [].forEach.call(tr.cells,function(td){
+      while(grid[r][c]!==undefined)c++;
+      var t=richFromHtml(td.innerHTML).split("\n").map(function(l){return l.trim();}).filter(Boolean).join("<br>").replace(/\|/g,"/");
+      var rs=Math.max(1,Math.min(+td.getAttribute("rowspan")||1,rows.length-r)),cs=Math.max(1,Math.min(+td.getAttribute("colspan")||1,50));
+      for(var y=0;y<rs;y++)for(var x=0;x<cs;x++){grid[r+y]=grid[r+y]||[];grid[r+y][c+x]=y?"^":(x?"":t);}
+      c+=cs;
+    });
+    wide=Math.max(wide,grid[r].length);
+  });
+  if(wide<2)return null;
+  grid=grid.filter(function(g){return g.some(function(t){return t&&t!=="^";});});
+  if(grid.length<2)return null;
+  return grid.map(function(g){
+    var cells=[];for(var x=0;x<wide;x++)cells.push(g[x]===undefined?"":g[x]);
+    return "| "+cells.join(" | ")+" |";
+  });
+}
 function richFromHtml(html){
   var doc=new DOMParser().parseFromString(html,"text/html");
   var lines=[{ind:"",runs:[]}];
@@ -119,6 +148,7 @@ function richFromHtml(html){
         });
         return;
       }
+      if(tag==="TABLE"){var tl=richTableLines(c);if(tl){nl(pad(lv));tl.forEach(function(r){cur().runs.push({t:r,m:{}});brk(pad(lv));});nl(pad(lv));return;}}
       var mm=richMarks(c,m);
       if(/^H\d$/.test(tag))mm=Object.assign({},mm,{b:true});
       if(tag==="TD"||tag==="TH"){if(c.previousElementSibling)cur().runs.push({t:"   ",m:{}});walk(c,mm,lv,pre);return;}
@@ -181,9 +211,17 @@ function richHang(ed){
   });
 }
 function richEmpty(ed){ed.classList.toggle("is-empty",!ed.textContent&&ed.childNodes.length<2);}
+/* The hidden textarea is not written while typing: changing any text box's
+   value in the middle of an edit makes the browser drop the box's Ctrl+Z
+   history. Its .value reads the box instead, and it is brought up to date
+   when the box loses focus. */
 function richSync(ed){
-  TA_VALUE.set.call(ed._ta,richToText(ed));richEmpty(ed);richHang(ed);
-  if(ed._ta.id==="others-quick")ntDraftSave(ed._ta.value);
+  ed._stale=true;richEmpty(ed);richHang(ed);
+  if(ed._ta.id==="others-quick")ntDraftSave(richToText(ed));
+}
+function richFlush(ed){
+  if(!ed._stale)return;
+  ed._stale=false;TA_VALUE.set.call(ed._ta,richToText(ed));
 }
 
 /* caret as character offsets over the box's text, to survive DOM moves */
@@ -491,12 +529,13 @@ function richify(ta){
   richSizeBtn(ta,ed);
   // setting the textarea's value (opening a form, clearing it) refills the box
   Object.defineProperty(ta,"value",{configurable:true,
-    get:function(){return TA_VALUE.get.call(ta);},
-    set:function(v){TA_VALUE.set.call(ta,v);ed.innerHTML=richToHtml(v);richEmpty(ed);requestAnimationFrame(function(){richHang(ed);});}});
+    get:function(){return ed._stale?richToText(ed):TA_VALUE.get.call(ta);},
+    set:function(v){ed._stale=false;TA_VALUE.set.call(ta,v);ed.innerHTML=richToHtml(v);richEmpty(ed);requestAnimationFrame(function(){richHang(ed);});}});
   ta.focus=function(){ed.focus();};
   ed.innerHTML=richToHtml(TA_VALUE.get.call(ta));richEmpty(ed);
   // a box filled while hidden measured nothing, so measure again once it is used or resized
   ed.addEventListener("focus",function(){richHang(ed);});
+  ed.addEventListener("blur",function(){richFlush(ed);});
   if(window.ResizeObserver){var rw=0;new ResizeObserver(function(){if(ed.offsetWidth!==rw){rw=ed.offsetWidth;richHang(ed);}}).observe(ed);}
   ed.addEventListener("keydown",richKeys);
   ed.addEventListener("compositionstart",function(){ed._composing=true;});

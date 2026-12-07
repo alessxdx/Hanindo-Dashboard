@@ -23,7 +23,7 @@ The site also installs as a phone app (it has a web manifest and icons).
 
 - **Plain HTML, CSS and JavaScript.** No framework, no build step, no package manager. `index.html` loads `styles.css` and the files in `js/` in a fixed order (see the list near the bottom of `index.html`).
 - **Supabase** holds the data, the sign-in accounts and the uploaded PDFs. The site talks to it over its REST API with `fetch` (no Supabase SDK). The project URL and the public anon key are in `js/supabase.js`.
-- **Sign-in** is email and password through Supabase Auth (`js/auth.js`). Requests use the signed-in person's token, and the database only answers signed-in users (see `lockdown.sql`).
+- **Sign-in** is email and password through Supabase Auth (`js/auth.js`). Requests use the signed-in person's token, and the database only answers signed-in users (see section 7 of `supabase/setup.sql`).
 - **Libraries loaded on demand from cdnjs**: pdf.js (reading PDFs), SheetJS and ExcelJS (Excel export). Flags come from flagcdn.com.
 - **Hosting** is GitHub Pages, served straight from the `main` branch.
 
@@ -33,7 +33,9 @@ styles.css               all styling (light and dark)
 js/                      one file per area: tracker.js, po.js, pricing.js, backup.js, ...
 icons/                   app icons and logos
 manifest.webmanifest     phone "install as app" settings
-*.sql                    database setup, run by hand in Supabase (below)
+supabase/setup.sql       the whole database setup, run by hand in Supabase (below)
+tests/                   tests for the PDF readers (npm test)
+package.json             only holds the test command; nothing to install
 ```
 
 ## Supabase tables
@@ -42,36 +44,31 @@ All tables live in the `public` schema and have row level security on, with one 
 
 | Table | Used by | Created by |
 | --- | --- | --- |
-| `tracker_projects`, `tracker_entries` | Project Tracker | `tracker-setup.sql` |
-| `purchase_orders`, `po_lines` | Purchase Orders (also Fire Fighting expense sheets, via `section`) | `tracker-setup.sql` |
-| `pricing_profiles` | Pricing Calculator markup rules (the app seeds three defaults when empty) | `pricing-setup.sql` |
-| `expenses` | Notes → Expenses | `expenses-setup.sql` |
-| `others` | Notes | created by hand before the SQL files existed; columns added by the `notes-*.sql` files |
+| `tracker_projects`, `tracker_entries` | Project Tracker | `supabase/setup.sql` section 1 |
+| `purchase_orders`, `po_lines` | Purchase Orders (also Fire Fighting expense sheets, via `section`) | section 2 |
+| `pricing_profiles` | Pricing Calculator markup rules (the app seeds three defaults when empty) | section 3 |
+| `expenses` | Notes → Expenses | section 4 |
+| `others` | Notes | created by hand; section 5 only adds its later columns |
 | `projects`, `line_items` | Customer Base projects and what was sold | created by hand, no SQL file |
 | `transactions`, `buying_prices`, `spares`, `models` | Customer Base, Prices, Model Comparison | created by hand, no SQL file |
 
 **Storage:** PDFs and other files go to the private `documents` bucket (tracker files under `tracker/`). Only signed-in users can read, upload, replace or delete them.
 
-The tables marked "created by hand" have no setup script in this repo. To rebuild the database from scratch you'd need their schema from the Supabase dashboard (Table Editor, or Database → Tables) or from a JSON backup.
+The tables marked "created by hand" have no definition in `supabase/setup.sql` (it has a TODO for this). To rebuild the database from scratch you'd need their schema from the Supabase dashboard (Table Editor, or Database → Tables) or from a JSON backup.
 
-## Running the SQL files
+## Setting up the database
 
-Each `.sql` file is run by hand: open the Supabase dashboard, go to **SQL Editor**, paste the file, and click **Run**. They are written to be safe to run again (`if not exists`), except where noted.
+The whole schema is in one file, `supabase/setup.sql`. Open the Supabase dashboard, go to **SQL Editor**, paste the file, and click **Run**. Every part of it is safe to run again: on the live database it only adds what's missing, and on a new project it builds the tables it knows about.
 
-All of these have **already been run on the live database**. You only need them when setting up a fresh Supabase project, or when a new file is added.
+Before running it on a **new** project:
 
-Order for a fresh project:
+1. Create an account and check that signing in works.
+2. Turn **Allow new users to sign up** off (Authentication → Sign In / Providers). Otherwise anyone could make an account with the public key and get in.
+3. Create the hand-made tables (`others`, `projects`, `line_items`, `transactions`, `buying_prices`, `spares`, `models`) from a schema export of the live project, since the file can't create them yet.
 
-1. Create the hand-made tables first (`others`, `projects`, `line_items`, `transactions`, `buying_prices`, `spares`, `models`) and the `documents` storage bucket.
-2. `tracker-setup.sql` — tracker and purchase order tables, plus every column added since. Its `create policy` lines fail if the policies already exist; that's harmless, and `lockdown.sql` replaces them anyway.
-3. `pricing-setup.sql`
-4. `expenses-setup.sql`
-5. `notes-category-setup.sql`, `notes-followup-setup.sql`, `notes-attachments-setup.sql` — one column each on `others`.
-6. `lockdown.sql` — **run last.** It replaces every table's policies with "signed-in users only" and locks uploads. Before running it, make sure an account exists, signing in works, and **Allow new users to sign up** is off (Authentication → Sign In / Providers), or anyone could make an account with the public key. Then do the commented "Step 2" at the bottom to make the `documents` bucket private. An emergency undo is at the bottom of the file.
+What the file does, in order: creates the tracker, purchase order, pricing and expenses tables (sections 1 to 4), adds the later columns to `others` (5), creates the private `documents` bucket (6), locks every table and the bucket to signed-in users (7), and tells the REST API to pick up new columns (8). An emergency undo that reopens the tables is commented out at the bottom.
 
-**Adding a table later:** `lockdown.sql` only covered the tables that existed when it ran. A new table needs its own `enable row level security` and `signed_in_all` policy, as `expenses-setup.sql` does. Add it to `BK_TABLES` in `js/backup.js` too, so backups include it.
-
-After adding columns, end the script with `notify pgrst, 'reload schema';` so the REST API sees them right away.
+**Changing the schema:** add a new numbered section at the end, written so it can run again (`create table if not exists`, `add column if not exists`, `drop policy if exists`), then run the whole file. Section 7 locks any new table automatically. Add a new table to `BK_TABLES` in `js/backup.js` too, so backups include it.
 
 ## Running it locally
 
@@ -83,6 +80,16 @@ python -m http.server 5174
 
 then open http://localhost:5174. On `localhost` the cache-busting version is the current time, so every reload picks up your edits. It uses the live Supabase database, so changes you make while testing are real.
 
+## Tests
+
+The PDF readers (`js/parse.js` for quotations, `js/poread.js` for POs, invoices and quotations on tracker updates) and pasted tables have tests that run with plain Node 18+ and no packages to install:
+
+```
+npm test
+```
+
+The tests load the scripts as-is and fake the pdf.js text layout, so no real PDFs are needed. They also run on GitHub for every push and pull request.
+
 ## Deploying
 
 Pushing to `main` deploys: GitHub Pages rebuilds the site within a minute or two.
@@ -90,7 +97,7 @@ Pushing to `main` deploys: GitHub Pages rebuilds the site within a minute or two
 **Bump the cache version on every deploy that changes JS or CSS.** Near the top of `index.html`:
 
 ```js
-var APP_VERSION = "2026-12-04.1";
+var APP_VERSION = "2026-12-07.6";
 ```
 
 Set it to today's date, adding `.2`, `.3` for a second or third deploy on the same day. Every CSS and JS URL carries this version, so without a bump returning visitors keep running the old files from their browser cache.
