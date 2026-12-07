@@ -852,7 +852,7 @@ async function trkPoApply(projId){
   if(cEl&&cEl.checked&&r.contact){
     var info=[r.contact.email,r.contact.phone].filter(Boolean).join(" · ");
     if(!p.contactName){body.contact_name=r.contact.name;body.contact_info=info||null;}
-    else if(TRK_HAS_XC){newXc=(p.extraContacts||[]).concat([{name:r.contact.name,position:"",info:info}]);body.extra_contacts=newXc;}
+    else{newXc=(p.extraContacts||[]).concat([{name:r.contact.name,position:"",info:info}]);body.extra_contacts=newXc;}
   }
   if(!Object.keys(body).length)return;
   try{
