@@ -59,18 +59,33 @@ function trkEsc(s){return String(s===null||s===undefined?"":s).replace(/&/g,"&am
    paragraph below a "1." / "•" line starts under that line's text */
 /* "| a | b | c |" lines: a run of them is one table, the first line its heading
    (the PDF reader writes price tables like this). Empty or number-only first
-   cells and amounts are kept in narrow, right-aligned columns. */
+   cells and amounts are kept in narrow, right-aligned columns. Pasted email
+   tables add "^" (merged with the cell above) and <br> (a line break in a cell). */
 function trkIsTblLine(l){return /^\s*\|.*\|\s*$/.test(l);}
 function trkTableHtml(rows){
   var cells=rows.map(function(l){return l.trim().slice(1,-1).split("|").map(function(c){return c.trim();});});
-  var amt=function(c){return /^(?:\*\*)?[\d.,]+(?:\*\*)?$/.test(c);};
-  var td=function(c,tag){return "<"+tag+(amt(c)?" class='num'":"")+">"+fmtInline(trkEsc(c))+"</"+tag+">";};
-  return "<div class='txt-tbl-wrap'><table class='txt-tbl'><thead><tr>"+cells[0].map(function(c){return td(c,"th");}).join("")+"</tr></thead><tbody>"+
-    cells.slice(1).map(function(r){
+  var amt=function(c){return /^(?:\*\*)?(?:US\$|S\$|\$|Rp\.?\s?|€|£|¥)?[\d.,]+(?:\*\*)?$/.test(c);};
+  /* "^" = the cell above reaches down into this row (a pasted email table's merged cell) */
+  var span=cells.map(function(r){return r.map(function(){return 1;});});
+  cells.forEach(function(r,i){r.forEach(function(c,x){
+    if(c!=="^"||!i)return;
+    var y=i-1;while(y>0&&cells[y][x]==="^")y--;
+    if(cells[y][x]!=="^")span[y][x]++;
+  });});
+  var td=function(c,tag,i,x){
+    if(i&&c==="^")return "";
+    var rs=span[i]&&span[i][x]>1?" rowspan='"+span[i][x]+"'":"",cl=amt(c)?"num":(rs?"mid":"");
+    /* first cell drawn in a row whose first column is merged from above: not styled as the first column */
+    if(!cl&&x&&cells[i].slice(0,x).every(function(o){return o==="^";}))cl="in";
+    return "<"+tag+(cl?" class='"+cl+"'":"")+rs+">"+c.split(/\s*<br>\s*/i).map(function(p){return fmtInline(trkEsc(p));}).join("<br>")+"</"+tag+">";
+  };
+  return "<div class='txt-tbl-wrap'><table class='txt-tbl'><thead><tr>"+cells[0].map(function(c,x){return td(c,"th",0,x);}).join("")+"</tr></thead><tbody>"+
+    cells.slice(1).map(function(r,j){
+      var i=j+1;
       /* a total row ("|  | **TOTAL** | 1,000 |"): the bold label spans the empty cells before it */
       var k=0;while(k<r.length-1&&!r[k])k++;
-      if(k>0&&k<r.length-1&&/^\*\*.*\*\*$/.test(r[k]))return "<tr class='tot'><td colspan='"+(k+1)+"'>"+fmtInline(trkEsc(r[k]))+"</td>"+r.slice(k+1).map(function(c){return td(c,"td");}).join("")+"</tr>";
-      return "<tr>"+r.map(function(c){return td(c,"td");}).join("")+"</tr>";
+      if(k>0&&k<r.length-1&&/^\*\*.*\*\*$/.test(r[k]))return "<tr class='tot'><td colspan='"+(k+1)+"'>"+fmtInline(trkEsc(r[k]))+"</td>"+r.slice(k+1).map(function(c,x){return td(c,"td",i,k+1+x);}).join("")+"</tr>";
+      return "<tr>"+r.map(function(c,x){return td(c,"td",i,x);}).join("")+"</tr>";
     }).join("")+"</tbody></table></div>";
 }
 function trkLines(s){
