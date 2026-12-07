@@ -129,3 +129,13 @@ test("trkLines: a long table shows 10 rows and the total, with a Show all button
   const short = sb.trkLines(rows.slice(0, 12).join("\n"));
   assert.doesNotMatch(short, /fold|Show all/);
 });
+
+test("trkLines: a long table does not fold in the middle of a merged cell", () => {
+  const sb = loadWithTracker();
+  const rows = ["| SN | PART |"];
+  for (let i = 1; i <= 8; i++) rows.push("| S" + i + " | P" + i + " |");
+  rows.push("| S9 | P9a |", "| ^ | P9b |", "| ^ | P9c |");
+  for (let i = 10; i <= 16; i++) rows.push("| S" + i + " | P" + i + " |");
+  const html = sb.trkLines(rows.join("\n"));
+  assert.equal((html.match(/<tr class='more'>/g) || []).length, 7);
+});
