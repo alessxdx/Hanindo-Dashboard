@@ -404,10 +404,11 @@ function poReadTable(R){
      description, and the rest goes to the heading it overlaps most (else
      the nearest one) right of the description. */
   var colOf=function(c){
-    if(c.x1<=H[descCol].x0+2&&/^(?:\d[\d.,]*[.)]?|[A-Za-z][.)]?)$/.test(c.text)){
+    if(c.x1<=H[descCol].x0+2&&!/:\s*$/.test(c.text)){
       var lb=-1,lo=-1e9;
       H.forEach(function(h,j){if(j>=descCol)return;var o=Math.min(c.x1,h.x1+4)-Math.max(c.x0,h.x0-4);if(o>lo){lo=o;lb=j;}});
-      if(lb>=0&&lo>0)return lb;
+      /* numbers under No / Qty; text only when it sits mostly under that heading (Part No, Brand) */
+      if(lb>=0&&lo>0&&(/^(?:\d[\d.,]*[.)]?|[A-Za-z][.)]?)$/.test(c.text)||lo>=(c.x1-c.x0)*0.6))return lb;
     }
     if(c.x0<H[descCol].x1)return descCol;
     var best=-1,bo=0;
@@ -422,7 +423,7 @@ function poReadTable(R){
   for(var r=last+1;r<R.rows.length&&T.rows.length<60;r++){
     var row=R.rows[r];
     /* the first row may sit well below the heading */
-    if(row.y-lastY>Math.max(Math.max(lastH,row.h)*(T.rows.length?3:6),26))break;
+    if(row.y-lastY>Math.max(Math.max(lastH,row.h)*(T.rows.length?3:6),32))break;
     if(!row.cells.length)continue;
     var cells=H.map(function(){return "";});
     row.cells.forEach(function(c){var j=colOf(c);cells[j]=(cells[j]?cells[j]+" ":"")+c.text;});
@@ -749,7 +750,7 @@ function trkPoItemTable(r){
   }
   var head=T.head.map(function(h,j){
     var en=poToEnglish(h)||h;
-    if(j===T.amtCol&&r.currency&&!/\b[A-Z]{3}\b|\bRp\b/.test(h))en+=" ("+r.currency+")";
+    if(j===T.amtCol&&r.currency&&!/\(.*\)|\b[A-Z]{3}\b|\bRp\b/.test(h))en+=" ("+r.currency+")";
     return cell(en.toUpperCase());
   });
   var L=["| "+head.join(" | ")+" |"];
