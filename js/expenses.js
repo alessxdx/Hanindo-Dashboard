@@ -1,7 +1,7 @@
 /* ============================================================
    EXPENSES — the second view of the Notes page. Office running
    costs and money in/out per department (Fire fighting office,
-   POSIVA, ...), kept in the `expenses` table (expenses-setup.sql).
+   POSIVA, ...), kept in the `expenses` table (supabase/setup.sql).
    Loaded the first time the view is opened; a failed load shows a
    message and never changes anything.
    ============================================================ */
@@ -122,7 +122,7 @@ function renderExpenses(bodyOnly){
     return;
   }
   if(EXP_MISSING){
-    content.innerHTML="<div class='nt-page nt-simple'>"+head+"<div class='nt-empty'>The expenses table isn't set up yet. Run <b>expenses-setup.sql</b> once in the Supabase SQL editor, then reload.</div></div>";
+    content.innerHTML="<div class='nt-page nt-simple'>"+head+"<div class='nt-empty'>The expenses table isn't set up yet. Run <b>supabase/setup.sql</b> once in the Supabase SQL editor, then reload.</div></div>";
     return;
   }
   var depts=EXP_DEPTS.concat(EXPENSES.map(function(e){return e.department;}).filter(function(d,i,a){return d&&EXP_DEPTS.indexOf(d)<0&&a.indexOf(d)===i;}).sort());

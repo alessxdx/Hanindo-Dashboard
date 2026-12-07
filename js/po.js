@@ -14,11 +14,6 @@ var PO_VIEW="list";          /* "list" | "models" */
 var PO_SEL="";               /* PO open in the side panel */
 var PO_FOFFICE="",PO_FYEAR="",PO_SEARCH="";
 var PO_YEARS={};             /* year picked on each tab (see poApplyYear) */
-/* paid / unpaid on the CUSTOM POs: off for now (2026-11-25). The dates stay
-   saved; true brings back the Unpaid box, Status, Paid row and Paid on field */
-var PO_SHOW_PAY=false;
-if(PO_SHOW_PAY)document.documentElement.classList.add("po-show-pay");
-var PO_FPAY=false;           /* only unpaid POs */
 var PO_MODEL="";             /* model open in the By model side panel */
 var PO_ATT=[];               /* modal attachment staging */
 var PO_OFFICES=["China","Indonesia","Singapore"];
@@ -42,7 +37,7 @@ function poGo(sec){
   poSetView("list");
 }
 function poSetView(v){
-  PO_VIEW=v;PO_SEL="";PO_MODEL="";PO_FPAY=false;
+  PO_VIEW=v;PO_SEL="";PO_MODEL="";
   renderPOs();
 }
 function poThisYear(){return String(new Date().getFullYear());}
@@ -54,13 +49,12 @@ function poApplyYear(){
   PO_FYEAR=PO_YEARS[k]!==undefined?PO_YEARS[k]:
     !poIsFire()&&PO_VIEW==="list"&&PO_LIST.some(function(p){return poInSec(p)&&poYear(p)===poThisYear();})?poThisYear():"";
 }
-function poUnpaid(p){return PO_SHOW_PAY&&!!p.invoiceNo&&!p.paidDate;}
 function poNum(v){return (v===null||v===undefined||v==="")?null:Number(v);}
 function poOfficeSlug(o){return String(o||"").toLowerCase().replace(/\s/g,"");}
 
 /* ===== converters ===== */
-function dbToPo(r){return{_id:r.id,poNumber:r.po_number||"",office:r.office||"",date:r.po_date||"",vendor:r.vendor||"CUSTOM S.p.A.",currency:r.currency||"USD",total:(r.total===null||r.total===undefined)?null:Number(r.total),notes:r.notes||"",invoiceNo:r.invoice_no||"",paidDate:r.paid_date||"",receivedDate:r.received_date||"",attachments:Array.isArray(r.attachments)?r.attachments:[],section:r.section||"",projectId:r.project_id||"",createdAt:r.created_at||""};}
-function poToDb(p){return{po_number:p.poNumber,office:p.office||null,po_date:p.date||null,vendor:p.vendor||(p.section===PO_AUTO?null:"CUSTOM S.p.A."),currency:p.currency||"USD",total:(p.total===null||isNaN(p.total))?null:p.total,notes:p.notes||null,invoice_no:p.invoiceNo||null,paid_date:p.paidDate||null,received_date:p.receivedDate||null,attachments:p.attachments||[],section:p.section||null,project_id:p.projectId||null};}
+function dbToPo(r){return{_id:r.id,poNumber:r.po_number||"",office:r.office||"",date:r.po_date||"",vendor:r.vendor||"CUSTOM S.p.A.",currency:r.currency||"USD",total:(r.total===null||r.total===undefined)?null:Number(r.total),notes:r.notes||"",invoiceNo:r.invoice_no||"",receivedDate:r.received_date||"",attachments:Array.isArray(r.attachments)?r.attachments:[],section:r.section||"",projectId:r.project_id||"",createdAt:r.created_at||""};}
+function poToDb(p){return{po_number:p.poNumber,office:p.office||null,po_date:p.date||null,vendor:p.vendor||(p.section===PO_AUTO?null:"CUSTOM S.p.A."),currency:p.currency||"USD",total:(p.total===null||isNaN(p.total))?null:p.total,notes:p.notes||null,invoice_no:p.invoiceNo||null,received_date:p.receivedDate||null,attachments:p.attachments||[],section:p.section||null,project_id:p.projectId||null};}
 function dbToPoLine(r){return{_id:r.id,poId:r.po_id,pn:r.pn||"",description:r.description||"",qty:Number(r.qty)||0,unit:r.unit||"pcs",unitPrice:(r.unit_price===null||r.unit_price===undefined)?null:Number(r.unit_price),sortOrder:Number(r.sort_order)||0,category:r.category||"",itemGroup:r.item_group||"",supplier:r.supplier||"",actualTotal:poNum(r.actual_total),delivery:poNum(r.delivery),note:r.note||""};}
 function poLineToDb(l){return{po_id:l.poId,pn:l.pn||null,description:l.description||null,qty:l.qty||0,unit:l.unit||"pcs",unit_price:(l.unitPrice===null||isNaN(l.unitPrice))?null:l.unitPrice,sort_order:l.sortOrder||0,category:l.category||null,item_group:l.itemGroup||null,supplier:l.supplier||null,actual_total:(l.actualTotal===null||l.actualTotal===undefined||isNaN(l.actualTotal))?null:l.actualTotal,delivery:(l.delivery===null||l.delivery===undefined||isNaN(l.delivery))?null:l.delivery,note:l.note||null};}
 
@@ -111,7 +105,7 @@ function poSearchInput(v){
 }
 
 /* ===== filtering ===== */
-/* o.year: another year than the picked one; o.anyPay: paid ones too;
+/* o.year: another year than the picked one;
    o.noSearch: as if the search box were empty */
 function poFiltered(o){
   o=o||{};
@@ -121,7 +115,6 @@ function poFiltered(o){
     if(!poInSec(p))return false;
     if(PO_FOFFICE&&p.office!==PO_FOFFICE)return false;
     if(year&&poYear(p)!==year)return false;
-    if(PO_FPAY&&!fire&&!o.anyPay&&!poUnpaid(p))return false;
     if(q){
       var hay=(p.poNumber+" "+p.office+" "+(p.section===PO_AUTO?p.vendor+" ":"")+p.notes+" "+p.invoiceNo+" "+
         poLinesFor(p._id).map(function(l){return l.pn+" "+l.description+" "+l.supplier+" "+l.itemGroup+" "+l.category;}).join(" ")).toLowerCase();
@@ -230,11 +223,11 @@ function poRenderStats(){
   var el=document.getElementById("stats");
   if(!el)return;
   if(poIsFire()){poFireStats(el,poFiltered());return;}
-  var all=poFiltered({anyPay:true}),s=poSums(all);
+  var all=poFiltered(),s=poSums(all);
   var ny=poThisYear(),prev=null;
   if(PO_FYEAR===ny){
     var d=new Date(),md=("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
-    prev=poSums(poFiltered({anyPay:true,year:String(ny-1)}).filter(function(p){return p.date.slice(5)<=md;}));
+    prev=poSums(poFiltered({year:String(ny-1)}).filter(function(p){return p.date.slice(5)<=md;}));
   }
   function vs(now,was,plain){
     if(!prev||!was)return plain;
@@ -242,21 +235,8 @@ function poRenderStats(){
     return "<b>"+(pc>0?"&#9650; "+pc+"%":pc<0?"&#9660; "+(-pc)+"%":"same")+"</b> vs same date "+(ny-1);
   }
   var nModels=Object.keys(s.models).length;
-  var un=all.filter(poUnpaid),unUsd=0;
-  un.forEach(function(p){unUsd+=poUsd(p.total,p.currency)||0;});
-  var can=un.length||PO_FPAY;
   el.innerHTML=
-    "<div class='stat po-stat cb-stat-rev'><div class='stat-label'>"+(PO_FYEAR?"Spend in "+PO_FYEAR:"Spend &middot; all years")+"</div><div class='stat-value po-stat-amts'>"+poSpendHtml(all)+"</div><div class='stat-sub'>"+(poSpendCurs(all).some(function(c){return c.cur!=="USD";})?"&asymp; "+poUsdTxt(s.spend)+" USD in total &middot; ":"")+vs(s.spend,prev&&prev.spend,all.length+" PO"+(all.length===1?"":"s"))+"</div></div>"+
-    (!PO_SHOW_PAY?"":"<div class='stat po-stat"+(can?" po-stat-btn":"")+(PO_FPAY?" on":"")+"'"+(can?" role='button' tabindex='0' aria-pressed='"+PO_FPAY+"' onclick='poToggleUnpaid()' onkeydown='if(event.key===\"Enter\"||event.key===\" \"){event.preventDefault();poToggleUnpaid();}'":"")+">"+
-      "<div class='stat-label'>Unpaid</div><div class='stat-value'>"+(un.length?un.length+" PO"+(un.length===1?"":"s"):"None")+"</div>"+
-      "<div class='stat-sub'>"+(PO_FPAY?"Showing only these &middot; <u>show all</u>":un.length?poUsdTxt(unUsd)+" of POs &middot; <u>show them</u>":"of those with an invoice recorded")+"</div></div>");
-}
-/* the Unpaid box lists the unpaid POs; a second click shows all again */
-function poToggleUnpaid(){
-  PO_FPAY=!PO_FPAY;
-  if(PO_FPAY&&PO_VIEW!=="list"){var y=PO_FYEAR;PO_VIEW="list";PO_YEARS[poYearKey()]=y;PO_MODEL="";}
-  poDropSel();
-  renderPOs();
+    "<div class='stat po-stat cb-stat-rev'><div class='stat-label'>"+(PO_FYEAR?"Spend in "+PO_FYEAR:"Spend &middot; all years")+"</div><div class='stat-value po-stat-amts'>"+poSpendHtml(all)+"</div><div class='stat-sub'>"+(poSpendCurs(all).some(function(c){return c.cur!=="USD";})?"&asymp; "+poUsdTxt(s.spend)+" USD in total &middot; ":"")+vs(s.spend,prev&&prev.spend,all.length+" PO"+(all.length===1?"":"s"))+"</div></div>";
 }
 /* a filter was changed on purpose: the open PO closes if it is filtered out
    (a PO opened from a link instead brings its own year into view) */
@@ -289,7 +269,6 @@ function renderPOs(){
       PO_VIEW="list";
       poApplyYear();
       if(PO_FYEAR&&poYear(rec)!==PO_FYEAR)PO_YEARS[poYearKey()]=poYear(rec);
-      if(PO_FPAY&&!poUnpaid(rec))PO_FPAY=false;
     }
   }
   poApplyYear();
@@ -437,7 +416,7 @@ function poTableHtml(list){
     byLabel[ml].push(p);
   });
   /* simple list: month heading with its total, then one row per PO */
-  var pay=PO_SHOW_PAY&&!fire,cols=fire?3:pay?5:4,auto=PO_SECTION===PO_AUTO;
+  var cols=fire?3:4,auto=PO_SECTION===PO_AUTO;
   var rows=groups.map(function(ml){
     var g=byLabel[ml];
     return "<tr class='po-grp2'><td colspan='"+(cols-1)+"'>"+ml+"</td>"+
@@ -447,7 +426,6 @@ function poTableHtml(list){
           "<td class='po-c-no'><span class='po-q'>"+trkEsc(p.poNumber)+"</span>"+poHitHtml(p)+"</td>"+
           (fire?"":auto?"<td class='po-c-of po-c-sup'><span class='po-q'>"+trkEsc(p.vendor||"")+"</span></td>":"<td class='po-c-of po-oftxt-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office||"")+"</td>")+
           "<td class='po-c-date'>"+(p.date?trkFmtDate(p.date):"&mdash;")+"</td>"+
-          (!pay?"":"<td class='po-c-st'>"+(p.paidDate?"<span class='po-paid'>Paid</span>":poUnpaid(p)?"<span class='po-unpaid' title='Invoiced, not yet paid'>Unpaid</span>":"")+"</td>")+
           "<td class='num po-c-amt'>"+poFmtMoney(p.total,p.currency)+"</td>"+
         "</tr>";
       }).join("");
@@ -455,7 +433,7 @@ function poTableHtml(list){
   var sel=PO_SEL?PO_LIST.filter(function(p){return p._id===PO_SEL;})[0]:null;
   return "<div class='po-split"+(sel?" has-sel":"")+"'>"+
     "<div class='po-table-wrap'><table class='po-table po-list po-simple'>"+
-      "<thead><tr><th>"+(fire?"Expense sheet":"PO")+"</th>"+(fire?"":"<th>"+(auto?"Supplier":"Office")+"</th>")+"<th>Date</th>"+(pay?"<th>Status</th>":"")+"<th class='num'>Amount</th></tr></thead>"+
+      "<thead><tr><th>"+(fire?"Expense sheet":"PO")+"</th>"+(fire?"":"<th>"+(auto?"Supplier":"Office")+"</th>")+"<th>Date</th><th class='num'>Amount</th></tr></thead>"+
       "<tbody>"+rows+"</tbody></table></div>"+
     (sel?(sel.section===PO_FIRE?poFirePanelHtml(sel):poPanelHtml(sel)):"")+
   "</div>";
@@ -488,13 +466,12 @@ function poPanelHtml(p){
     "<div class='po-panel-acts'><button class='btn-save' onclick='poEdit(\""+p._id+"\")'>Edit PO</button></div>"+
   "</aside>";
 }
-/* invoice / payment / receipt — filled for the offices that track them */
+/* invoice / receipt — filled for the offices that track them */
 function poPanelStatusHtml(p){
-  if(!p.invoiceNo&&!(PO_SHOW_PAY&&p.paidDate)&&!p.receivedDate)return "";
+  if(!p.invoiceNo&&!p.receivedDate)return "";
   function row(k,v){return "<div class='po-st-row'><span>"+k+"</span><span>"+v+"</span></div>";}
   return "<div class='po-panel-sec'>Invoice &amp; delivery</div>"+
     (p.invoiceNo?row("Invoice","<span class='po-line-pn'>"+trkEsc(p.invoiceNo)+"</span>"):"")+
-    (!PO_SHOW_PAY?"":row("Paid",p.paidDate?trkFmtDate(p.paidDate):"<span class='po-unpaid'>Not yet</span>"))+
     row("Received",p.receivedDate?trkFmtDate(p.receivedDate):"<span class='po-dim'>&mdash;</span>");
 }
 var PO_FULL=false;
@@ -817,7 +794,6 @@ function poEdit(id){
   document.getElementById("po-total").value=p.total===null?"":p.total;
   document.getElementById("po-notes").value=p.notes;
   document.getElementById("po-invoice").value=p.invoiceNo||"";
-  document.getElementById("po-paid").value=p.paidDate?String(p.paidDate).slice(0,10):"";
   document.getElementById("po-received").value=p.receivedDate?String(p.receivedDate).slice(0,10):"";
   document.getElementById("po-project").value=p.projectId||"";
   document.getElementById("po-parse-status").textContent="";
@@ -855,7 +831,6 @@ async function poSave(){
     total:totRaw===""?null:parseFloat(totRaw),
     notes:document.getElementById("po-notes").value.trim(),
     invoiceNo:document.getElementById("po-invoice").value.trim(),
-    paidDate:document.getElementById("po-paid").value,
     receivedDate:document.getElementById("po-received").value,
     attachments:PO_ATT.map(function(a){return{name:a.name,url:a.url};}),
     section:PO_EDIT_SEC,
@@ -1287,7 +1262,7 @@ function poOpenSheet(id){
   var p=PO_LIST.find(function(x){return x._id===id;});
   if(!p)return;
   poSaveSec(p.section||"");
-  PO_VIEW="list";PO_FOFFICE="";PO_YEARS={};PO_FPAY=false;PO_SEARCH="";
+  PO_VIEW="list";PO_FOFFICE="";PO_YEARS={};PO_SEARCH="";
   navTo("po",id);
 }
 /* "Expenses" row on a tracker project: linked sheets with their totals */
