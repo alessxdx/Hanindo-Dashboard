@@ -83,6 +83,35 @@ function richRunsToText(lines){
    bulleted lists become "1." / "•" lines, nested lists and quoted blocks
    are indented 4 spaces per level, and bold / italic / underline are kept;
    fonts, colours and sizes are dropped. */
+/* A pasted data table (an email's price list) becomes "| a | b |" lines, which
+   trkLines shows as a table. A cell merged down over several rows (rowspan)
+   writes "^" in the rows below; a cell's own lines are joined with <br>.
+   Layout tables (one column, one row, or a table inside a table, as emails
+   use for signatures and spacing) return null and are read as text. */
+function richTableLines(tbl){
+  var rows=[].filter.call(tbl.rows,function(r){return r.closest("table")===tbl;});
+  if(rows.length<2||tbl.querySelector("table"))return null;
+  var grid=[],wide=0;
+  rows.forEach(function(tr,r){
+    grid[r]=grid[r]||[];
+    var c=0;
+    [].forEach.call(tr.cells,function(td){
+      while(grid[r][c]!==undefined)c++;
+      var t=richFromHtml(td.innerHTML).split("\n").map(function(l){return l.trim();}).filter(Boolean).join("<br>").replace(/\|/g,"/");
+      var rs=Math.max(1,Math.min(+td.getAttribute("rowspan")||1,rows.length-r)),cs=Math.max(1,Math.min(+td.getAttribute("colspan")||1,50));
+      for(var y=0;y<rs;y++)for(var x=0;x<cs;x++){grid[r+y]=grid[r+y]||[];grid[r+y][c+x]=y?"^":(x?"":t);}
+      c+=cs;
+    });
+    wide=Math.max(wide,grid[r].length);
+  });
+  if(wide<2)return null;
+  grid=grid.filter(function(g){return g.some(function(t){return t&&t!=="^";});});
+  if(grid.length<2)return null;
+  return grid.map(function(g){
+    var cells=[];for(var x=0;x<wide;x++)cells.push(g[x]===undefined?"":g[x]);
+    return "| "+cells.join(" | ")+" |";
+  });
+}
 function richFromHtml(html){
   var doc=new DOMParser().parseFromString(html,"text/html");
   var lines=[{ind:"",runs:[]}];
@@ -119,6 +148,7 @@ function richFromHtml(html){
         });
         return;
       }
+      if(tag==="TABLE"){var tl=richTableLines(c);if(tl){nl(pad(lv));tl.forEach(function(r){cur().runs.push({t:r,m:{}});brk(pad(lv));});nl(pad(lv));return;}}
       var mm=richMarks(c,m);
       if(/^H\d$/.test(tag))mm=Object.assign({},mm,{b:true});
       if(tag==="TD"||tag==="TH"){if(c.previousElementSibling)cur().runs.push({t:"   ",m:{}});walk(c,mm,lv,pre);return;}

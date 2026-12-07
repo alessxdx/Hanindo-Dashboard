@@ -1168,6 +1168,8 @@ details.others-sec:not([open]) > summary{border-bottom:none}
 .txt-tbl td:first-child{text-align:center;white-space:nowrap}
 .txt-tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .txt-tbl tr.tot td:first-child{text-align:center}
+.txt-tbl td.mid{vertical-align:middle}
+.txt-tbl td.in{text-align:left;white-space:normal}
 .txt-tbl tbody tr:last-child td{border-bottom:1px solid var(--border-strong,#c3c7cf)}
 .txt-li{display:flex;align-items:baseline;gap:var(--li-gap);margin-left:var(--li-in)}
 .txt-li>.txt-mk{flex:none;min-width:var(--li-mk)}
