@@ -384,6 +384,8 @@ function poReadTable(R){
   [hi-1,hi+1,hi-2,hi+2].forEach(function(ri){
     var rw=R.rows[ri];if(!rw||Math.abs(rw.y-head.y)>Math.max(head.h,rw.h)*1.6)return;
     if(rw.cells.some(function(c){return c.text.length>22||(/\d{2,}/.test(c.text)&&!/\(/.test(c.text));}))return;
+    /* a first row "A | Area CCR" is data, not more heading */
+    if(/^[A-Za-z0-9][.)]?$/.test(rw.cells[0].text))return;
     used[ri]=1;
     rw.cells.forEach(function(c){
       var h=H.find(function(h){return Math.min(c.x1,h.x1)-Math.max(c.x0,h.x0)>0;});
