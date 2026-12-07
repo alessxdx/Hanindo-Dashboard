@@ -62,7 +62,7 @@ function trkEsc(s){return String(s===null||s===undefined?"":s).replace(/&/g,"&am
 function trkIsTblLine(l){return /^\s*\|.*\|\s*$/.test(l);}
 function trkTableHtml(rows){
   var cells=rows.map(function(l){return l.trim().slice(1,-1).split("|").map(function(c){return c.trim();});});
-  var amt=function(c){return /^(?:\*\*)?(?:US\$|S\$|\$|Rp\.?\s?|€|£|¥)?[\d.,]+(?:\*\*)?$/.test(c);};
+  var amt=function(c){return /^(?:\*\*)?(?:(?:US\$|S\$|\$|Rp\.?|€|£|¥|[A-Z]{3})\s*)?[\d.,]+(?:\*\*)?$/.test(c);};
   /* "^" = the cell above reaches down into this row (a pasted email table's merged cell) */
   var span=cells.map(function(r){return r.map(function(){return 1;});});
   cells.forEach(function(r,i){r.forEach(function(c,x){
@@ -82,6 +82,8 @@ function trkTableHtml(rows){
       var i=j+1;
       /* a total row ("|  | **TOTAL** | 1,000 |"): the bold label spans the empty cells before it */
       var k=0;while(k<r.length-1&&!r[k])k++;
+      /* a group heading ("|  |  | **Printer ATB** |  |  |"): one bold line across the table */
+      if(/^\*\*.*\*\*$/.test(r[k])&&r.every(function(c,j){return j===k||!c;}))return "<tr class='grp'><td colspan='"+r.length+"'>"+fmtInline(trkEsc(r[k]))+"</td></tr>";
       if(k>0&&k<r.length-1&&/^\*\*.*\*\*$/.test(r[k]))return "<tr class='tot'><td colspan='"+(k+1)+"'>"+fmtInline(trkEsc(r[k]))+"</td>"+r.slice(k+1).map(function(c,x){return td(c,"td",i,k+1+x);}).join("")+"</tr>";
       return "<tr>"+r.map(function(c,x){return td(c,"td",i,x);}).join("")+"</tr>";
     }).join("")+"</tbody></table></div>";
