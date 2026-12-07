@@ -35,13 +35,10 @@ var TRK_OFFICES=["China","Indonesia","Singapore"];
 
 /* ===== converters ===== */
 function dbToTrkP(r){return{_id:r.id,name:r.name||"",customer:r.customer||"",country:r.country||"",office:r.office||"",status:r.status||"Enquiry",payment:r.payment||"",solution:r.solution||"",products:Array.isArray(r.products)?r.products:[],estValue:(r.est_value===null||r.est_value===undefined)?null:Number(r.est_value),currency:r.currency||"USD",expectedDate:r.expected_date||"",expectedPeriod:r.expected_period||"",contactName:r.contact_name||"",contactPosition:r.contact_position||"",contactInfo:r.contact_info||"",extraContacts:Array.isArray(r.extra_contacts)?r.extra_contacts:[],notes:r.notes||"",nextFollowup:r.next_followup||"",lowPriority:!!r.low_priority,done:!!r.done,createdAt:r.created_at||""};}
-var TRK_HAS_FU=true;
-/* low_priority is set only by its own toggle (never by the project form) */
-var TRK_HAS_LOW=true;
-/* extra_contacts (jsonb [{name,position,info}]) holds every contact after
-   the first; saves leave it out until the column exists */
-var TRK_HAS_XC=true;
-function trkPToDb(p){var r=trkPToDbBase(p);if(TRK_HAS_FU)r.next_followup=p.nextFollowup||null;if(TRK_HAS_XC)r.extra_contacts=(p.extraContacts&&p.extraContacts.length)?p.extraContacts:null;return r;}
+/* low_priority is set only by its own toggle (never by the project form).
+   extra_contacts (jsonb [{name,position,info}]) holds every contact after
+   the first. All columns come from supabase/setup.sql. */
+function trkPToDb(p){var r=trkPToDbBase(p);r.next_followup=p.nextFollowup||null;r.extra_contacts=(p.extraContacts&&p.extraContacts.length)?p.extraContacts:null;return r;}
 function trkPToDbBase(p){return{name:p.name,customer:p.customer||null,country:p.country||null,office:p.office||null,status:p.status,payment:p.payment||null,solution:p.solution||null,products:p.products||[],est_value:(p.estValue===null||isNaN(p.estValue))?null:p.estValue,currency:p.currency||"USD",expected_date:p.expectedDate||null,expected_period:p.expectedPeriod||null,contact_name:p.contactName||null,contact_position:p.contactPosition||null,contact_info:p.contactInfo||null,notes:p.notes||null};}
 function dbToTrkE(r){return{_id:r.id,projectId:r.project_id,date:r.entry_date||"",type:r.entry_type||"Note",title:r.title||"",details:r.details||"",attachments:Array.isArray(r.attachments)?r.attachments:[],amount:(r.amount===null||r.amount===undefined)?null:Number(r.amount),createdAt:r.created_at||""};}
 /* amount received, shown next to a Payment received entry's type */
@@ -308,7 +305,6 @@ function trkLowBadge(){return "<span class='trk-badge trk-low' title='Low priori
 var TRK_DONE_ICO="<span class='trk-done-ico'>&#10003;</span>";
 function trkDoneBadge(){return "<span class='trk-badge trk-done-b'>"+TRK_DONE_ICO+"Done</span>";}
 function trkLowBtn(p){
-  if(!TRK_HAS_LOW)return"";
   return "<div class='trk-sw-row'>"+trkLowSw(p)+
     "<button class='trk-low-sw trk-done-sw"+(p.done?" on":"")+"' role='switch' aria-checked='"+(p.done?"true":"false")+"' onclick='trkToggleDone(\""+p._id+"\")'>"+
       "<span class='trk-low-knob'></span>"+
@@ -339,7 +335,7 @@ function trkLowSw(p){
 async function trkToggleLow(id){
   var p=TRK_PROJECTS.find(function(x){return x._id===id;});
   if(!p)return;
-  var v=!p.lowPriority,old=v&&TRK_HAS_FU?p.nextFollowup:"",row={low_priority:v};
+  var v=!p.lowPriority,old=v?p.nextFollowup:"",row={low_priority:v};
   if(old)row.next_followup=null;
   var active=old?trkActiveFollowup(p):"";
   showLoad("Saving...");
@@ -464,12 +460,6 @@ async function trkLoad(force){
   TRK_MISSING=false;
   TRK_PROJECTS=res[0].map(dbToTrkP);
   TRK_ENTRIES=res[1].map(dbToTrkE);
-  /* next_followup is a later column; until it exists the follow-up
-     fields stay hidden and saves leave it out */
-  TRK_HAS_FU=!res[0].length||("next_followup" in res[0][0]);
-  document.querySelectorAll(".trk-fu-field").forEach(function(el){el.style.display=TRK_HAS_FU?"":"none";});
-  TRK_HAS_LOW=!res[0].length||("low_priority" in res[0][0]);
-  TRK_HAS_XC=!res[0].length||("extra_contacts" in res[0][0]);
   TRK_LOADED=true;
   return true;
 }
@@ -2310,7 +2300,7 @@ async function trkSaveEntry(){
   var fuEl=document.getElementById("te-followup"),fu=fuEl.value||"";
   /* empty without pressing Clear = keep what the project has */
   var fuKeep=!fu&&fuEl.dataset.cleared!=="1";
-  if(TRK_HAS_FU&&fuProj&&!fuKeep&&fu!==trkActiveFollowup(fuProj)){
+  if(fuProj&&!fuKeep&&fu!==trkActiveFollowup(fuProj)){
     try{
       var rf=await fetch(SB_URL+"/rest/v1/tracker_projects?id=eq."+fuProj._id,{method:"PATCH",headers:sbH(),body:JSON.stringify({next_followup:fu||null})});
       if(!rf.ok)throw new Error("HTTP "+rf.status);
