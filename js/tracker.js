@@ -60,7 +60,8 @@ function trkEsc(s){return String(s===null||s===undefined?"":s).replace(/&/g,"&am
 /* "| a | b | c |" lines: a run of them is one table, the first line its heading
    (the PDF reader writes price tables like this). Empty or number-only first
    cells and amounts are kept in narrow, right-aligned columns. Pasted email
-   tables add "^" (merged with the cell above) and <br> (a line break in a cell). */
+   tables add "^" (merged with the cell above) and <br> (a cell's second line, such as
+   a part number, shown smaller after the first on the same line to save space). */
 function trkIsTblLine(l){return /^\s*\|.*\|\s*$/.test(l);}
 function trkTableHtml(rows){
   var cells=rows.map(function(l){return l.trim().slice(1,-1).split("|").map(function(c){return c.trim();});});
@@ -77,7 +78,7 @@ function trkTableHtml(rows){
     var rs=span[i]&&span[i][x]>1?" rowspan='"+span[i][x]+"'":"",cl=amt(c)?"num":(rs?"mid":"");
     /* first cell drawn in a row whose first column is merged from above: not styled as the first column */
     if(!cl&&x&&cells[i].slice(0,x).every(function(o){return o==="^";}))cl="in";
-    return "<"+tag+(cl?" class='"+cl+"'":"")+rs+">"+c.split(/\s*<br>\s*/i).map(function(p){return fmtInline(trkEsc(p));}).join("<br>")+"</"+tag+">";
+    return "<"+tag+(cl?" class='"+cl+"'":"")+rs+">"+c.split(/\s*<br>\s*/i).map(function(p,n){return n?"<span class='sub'>"+fmtInline(trkEsc(p))+"</span>":fmtInline(trkEsc(p));}).join(" ")+"</"+tag+">";
   };
   return "<div class='txt-tbl-wrap'><table class='txt-tbl'><thead><tr>"+cells[0].map(function(c,x){return td(c,"th",0,x);}).join("")+"</tr></thead><tbody>"+
     cells.slice(1).map(function(r,j){

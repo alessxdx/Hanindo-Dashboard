@@ -25,10 +25,10 @@ test("trkLines: ^ cells merge into the cell above (rowspan)", () => {
   assert.match(html, /<tr><td>SN# TEST0002<\/td>/);
 });
 
-test("trkLines: <br> breaks a cell's lines, text stays escaped, $ amounts align right", () => {
+test("trkLines: <br> puts a cell's second line beside the first, text stays escaped, $ amounts align right", () => {
   const sb = loadWithTracker();
   const html = sb.trkLines(PASTED);
-  assert.match(html, /<td>Roller<br>Part # 1111<\/td>/);
+  assert.match(html, /<td>Roller <span class=.sub.>Part # 1111<\/span><\/td>/);
   assert.match(html, /<td class='num'>\$10\.00<\/td>/);
   assert.match(html, /<td class='num'><strong>\$60\.00<\/strong><\/td>/);
   const bad = sb.trkLines("| a | b |\n| <img src=x onerror=alert(1)> | 1<br><script> |");
