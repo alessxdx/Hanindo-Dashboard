@@ -394,7 +394,7 @@ function poReadTable(R){
   H.sort(function(a,b){return a.x0-b.x0;});
   var noCol=H.findIndex(function(c){return PO_TH_NO.test(c.text);});
   var descCol=H.findIndex(function(c){return PO_TH_DESC.test(c.text);});
-  var amtCol=-1;H.forEach(function(c,j){if(j>descCol&&PO_TH_AMT.test(c.text))amtCol=j;});
+  var amtCol=-1;H.forEach(function(c,j){if(j>descCol&&(PO_TH_AMT.test(c.text)||/\b(?:price|harga|amount)\b/i.test(c.text)))amtCol=j;});
   if(amtCol<0)return null;
   var last=Math.max.apply(null,Object.keys(used).map(Number));
   /* which heading a cell sits under. Headings are often centred over their
@@ -444,7 +444,8 @@ function poReadTable(R){
     }
     if(inTotals)break;
     /* a long sentence without a number or a price is the letter again, not the table */
-    if(!cells[noCol]&&!amtCells.length&&((row.cells.length===1&&label.length>60)||/^[•·▪●○◦*]/.test(cells[descCol])||cells[descCol].length>90))break;
+    var priced=T.rows.some(function(x){return poAmounts(x.cells[amtCol]).length;});
+    if(!cells[noCol]&&!amtCells.length&&priced&&((row.cells.length===1&&label.length>60)||/^[•·▪●○◦*]/.test(cells[descCol])||cells[descCol].length>90))break;
     if(!cells[descCol]&&!amtCells.length&&!cells[noCol])continue;
     var prev=T.rows[T.rows.length-1],gap=row.y-lastY;
     var descOnly=cells.every(function(t,j){return j===descCol||!t;});
