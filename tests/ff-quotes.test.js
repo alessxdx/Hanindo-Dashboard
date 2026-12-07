@@ -187,3 +187,16 @@ test("Read beside a saved PDF: asks, then replaces the details with the table", 
   assert.match(sb.__elements["te-details"].value, /^Quotation number: 101-00\/HC-FFD\/XII\/26\n\| NO \| DESCRIPTION \| PRICE \(IDR\) \|/);
   assert.equal(sb.__elements["te-title"].value, "Sent Quotation");
 });
+
+test("bullet notes under a table without totals are not table rows", async () => {
+  const sb = loadReaders();
+  const r = plain(await readPo(sb, [
+    "QUOTATION",
+    [[60, "NO"], [200, "DESCRIPTION"], [330, "EST. TIME"], [450, "TOTAL PRICE"]],
+    [[60, "1."], [90, "Down Payment"], [450, "USD 1,000"]],
+    [[60, "2."], [90, "Milestone #1 Completion"], [300, "1 month of work"], [450, "USD 2,000"]],
+    [[90, "• VAT 11% is not yet included."]],
+    [[90, "Terms & Conditions"]],
+  ], "quote.pdf"));
+  assert.deepEqual(r.items.map((i) => i.desc), ["Down Payment", "Milestone #1 Completion"]);
+});

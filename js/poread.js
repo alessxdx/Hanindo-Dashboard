@@ -412,7 +412,7 @@ function poReadTable(R){
     }
     if(inTotals)break;
     /* a long sentence without a number or a price is the letter again, not the table */
-    if(!cells[noCol]&&!amtCells.length&&row.cells.length===1&&label.length>60)break;
+    if(!cells[noCol]&&!amtCells.length&&((row.cells.length===1&&label.length>60)||/^[•·▪●○◦*]/.test(cells[descCol])||cells[descCol].length>90))break;
     if(!cells[descCol]&&!amtCells.length&&!cells[noCol])continue;
     T.rows.push({cells:cells});
     lastY=row.y;lastH=row.h;
