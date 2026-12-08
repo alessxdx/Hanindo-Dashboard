@@ -619,6 +619,16 @@ function renderTracker(){
      opens the full page */
   if(TRK_SEL&&(TRK_VIEW==="cal"||TRK_EXPAND)){trkRenderDetail();window.scrollTo(0,0);return;}
   trkRenderList();
+  if(TRK_SCROLL_SEL){
+    TRK_SCROLL_SEL=false;
+    /* after the caller's own scroll to the top (tdGo) */
+    setTimeout(function(){
+      var row=document.querySelector(".trk-list .trk-row.sel");
+      if(!row)return;
+      row.scrollIntoView({block:"center"});
+      row.classList.remove("trk-row-flash");void row.offsetWidth;row.classList.add("trk-row-flash");
+    },0);
+  }
 }
 
 function trkStaleOn(){return TRK_FSTATUS[0]==="stale";}
@@ -634,10 +644,12 @@ function trkPassesFilters(p,act,q){
    must show it: if the search or a filter left over from an earlier
    visit (e.g. Needs follow-up) would hide it, they are cleared. */
 var TRK_REVEAL=false;
+var TRK_SCROLL_SEL=false; /* after that, scroll to its row and flash it */
 function trkRevealSel(){
   if(!TRK_REVEAL)return;
   TRK_REVEAL=false;
   var p=TRK_SEL&&TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
+  if(p)TRK_SCROLL_SEL=true;
   if(!p||trkPassesFilters(p,trkLastActivityMap(),trkSearchQuery(TRK_Q)))return;
   TRK_Q="";TRK_FSTATUS=TRK_FSTATUS_DEFAULT.slice();TRK_FOFFICE="";TRK_FSOL="";TRK_SHOW_LOW=true;
   if(!trkPassesFilters(p,trkLastActivityMap(),null))TRK_FSTATUS=TRK_CHIP_ORDER.slice(); /* e.g. a Lost project */
