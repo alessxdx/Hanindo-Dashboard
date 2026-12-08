@@ -612,15 +612,48 @@ function renderTracker(){
   trkRenderStats();
   if(TRK_SEL&&!TRK_PROJECTS.some(function(p){return p._id===TRK_SEL;}))TRK_SEL=null;
   if(!TRK_SEL)TRK_EXPAND=false;
+  trkRevealSel();
   trkSyncToolbar();
   /* in list view a selected project opens in the side panel (clicking it
      again, or Expand, opens the full detail page); the calendar always
      opens the full page */
   if(TRK_SEL&&(TRK_VIEW==="cal"||TRK_EXPAND)){trkRenderDetail();window.scrollTo(0,0);return;}
   trkRenderList();
+  if(TRK_SCROLL_SEL){
+    TRK_SCROLL_SEL=false;
+    /* after the caller's own scroll to the top (tdGo) */
+    setTimeout(function(){
+      var row=document.querySelector(".trk-list .trk-row.sel");
+      if(!row)return;
+      row.scrollIntoView({block:"center"});
+      row.classList.remove("trk-row-flash");void row.offsetWidth;row.classList.add("trk-row-flash");
+    },0);
+  }
 }
 
 function trkStaleOn(){return TRK_FSTATUS[0]==="stale";}
+/* Does a project pass the list's search box and filters? true, or the
+   search hit (score + why) when there is a search, or false. */
+function trkPassesFilters(p,act,q){
+  if(!(trkStaleOn()?trkFollowDue(p,act):(q&&trkDefaultStatusesOn())||TRK_FSTATUS.indexOf(p.status)>-1)||(TRK_FOFFICE&&p.office!==TRK_FOFFICE)||(TRK_FSOL&&p.solution!==TRK_FSOL))return false;
+  if(!TRK_SHOW_LOW&&p.lowPriority&&!trkIsDone(p)&&!trkStaleOn())return false;
+  if(!q)return true;
+  return trkSearchProject(p,q)||false;
+}
+/* Opening a project from another page (Today, Customer Base, a link)
+   must show it: if the search or a filter left over from an earlier
+   visit (e.g. Needs follow-up) would hide it, they are cleared. */
+var TRK_REVEAL=false;
+var TRK_SCROLL_SEL=false; /* after that, scroll to its row and flash it */
+function trkRevealSel(){
+  if(!TRK_REVEAL)return;
+  TRK_REVEAL=false;
+  var p=TRK_SEL&&TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
+  if(p)TRK_SCROLL_SEL=true;
+  if(!p||trkPassesFilters(p,trkLastActivityMap(),trkSearchQuery(TRK_Q)))return;
+  TRK_Q="";TRK_FSTATUS=TRK_FSTATUS_DEFAULT.slice();TRK_FOFFICE="";TRK_FSOL="";TRK_SHOW_LOW=true;
+  if(!trkPassesFilters(p,trkLastActivityMap(),null))TRK_FSTATUS=TRK_CHIP_ORDER.slice(); /* e.g. a Lost project */
+}
 function trkAllStatusesOn(){
   return TRK_CHIP_ORDER.every(function(s){return TRK_FSTATUS.indexOf(s)>-1;});
 }
@@ -852,11 +885,8 @@ function trkRenderList(bodyOnly){
      carries a score and a "why it matched". */
   var q=trkSearchQuery(TRK_Q),hits={};
   var list=TRK_PROJECTS.filter(function(p){
-    if(!(trkStaleOn()?trkFollowDue(p,act):(q&&trkDefaultStatusesOn())||TRK_FSTATUS.indexOf(p.status)>-1)||(TRK_FOFFICE&&p.office!==TRK_FOFFICE)||(TRK_FSOL&&p.solution!==TRK_FSOL))return false;
-    if(!TRK_SHOW_LOW&&p.lowPriority&&!trkIsDone(p)&&!trkStaleOn())return false;
-    if(!q)return true;
-    var h=trkSearchProject(p,q);
-    if(h)hits[p._id]=h;
+    var h=trkPassesFilters(p,act,q);
+    if(h&&h!==true)hits[p._id]=h;
     return !!h;
   }).sort(function(a,b){
     if(q&&hits[a._id].score!==hits[b._id].score)return hits[b._id].score-hits[a._id].score;

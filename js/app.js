@@ -43,6 +43,7 @@ function navTo(tab, sel){
   if(typeof TRK_SEL !== "undefined") TRK_SEL = (tab === "tracker" && sel) ? sel : null;
   if(typeof CB_SEL !== "undefined") CB_SEL = (tab === "custbase" && sel && !isGroup) ? sel : "";
   if(typeof TRK_EXPAND !== "undefined") TRK_EXPAND = tab === "tracker" && !!sel && full;
+  if(typeof TRK_REVEAL !== "undefined") TRK_REVEAL = tab === "tracker" && !!sel;
   if(typeof CB_FULL !== "undefined") CB_FULL = tab === "custbase" && !!sel && full;
   if(typeof PO_SEL !== "undefined" && tab === "po"){ PO_SEL = sel || ""; PO_FULL = !!sel && full; }
   if(currentTab !== "tracker" && currentTab !== "po" && currentTab !== "pricing" && currentTab !== "custbase" && currentTab !== "today" && typeof renderStats === "function") renderStats();

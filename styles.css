@@ -1943,6 +1943,8 @@ table.pr-matrix,table.pr-rules,table.pr-hist{width:100%;border-collapse:collapse
 .trk-row:hover td{background:var(--bg-hover)}
 .trk-row.sel td{background:var(--bg-hover)}
 .trk-row.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+/* opened from another page: the row flashes once after the scroll */
+.trk-row.trk-row-flash td{animation:nt-flash 1.8s ease-out}
 .trk-row-done td{opacity:.6}
 .trk-row-low td{opacity:.62}
 .trk-row-low:hover td,.trk-row-low.sel td{opacity:1}
