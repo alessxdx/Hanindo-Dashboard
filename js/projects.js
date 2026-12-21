@@ -126,7 +126,7 @@ function pjSetDoctype(val,i){if(PJ_ATT[i])PJ_ATT[i].doctype=val;}
 function openProjectModal(){
   PJ_EDIT_ID=null;
   pjPopulateDatalists();
-  document.getElementById("project-modal-title").textContent="Add quotation / project";
+  document.getElementById("project-modal-title").textContent="Add Quotation / Project";
   var m=document.getElementById("modal-project");
   m.querySelectorAll("input,textarea").forEach(function(el){el.value="";});
   document.getElementById("p-status").value="Quotation";
@@ -146,7 +146,7 @@ function editProject(id){
   if(!p)return;
   PJ_EDIT_ID=id;
   pjPopulateDatalists();
-  document.getElementById("project-modal-title").textContent="Edit quotation / project";
+  document.getElementById("project-modal-title").textContent="Edit Quotation / Project";
   var m=document.getElementById("modal-project");
   document.getElementById("p-customer").value=p.customer;
   document.getElementById("p-country").value=p.country;

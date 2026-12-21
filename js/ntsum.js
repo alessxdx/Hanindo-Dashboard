@@ -135,7 +135,7 @@ function ntSummaryHtml(cat,notes){
       "<span class='nt-sum-meta'>"+it.done.length+" updates"+(last?" &middot; latest "+ntSumDate(last):"")+" &middot; updates itself as you post</span></div>"+
     "<div class='nt-sum-cols'>"+
       (it.money.length?col("money","Money",it.money.length,ntSumMoneyHtml(it.money)):"")+
-      col("done","What we've done",it.done.length,ntSumDoneHtml(it.done))+
+      col("done","What We've Done",it.done.length,ntSumDoneHtml(it.done))+
     "</div></div>";
 }
 function ntSumToggle(key){
