@@ -385,5 +385,6 @@ function ntExpAdd(i){
   v("exp-desc",pick&&pick.line&&pick.line!==first?first.replace(/:$/,"")+": "+pick.line:first);
   if(pick){v("exp-amount",pick.amount);v("exp-currency",pick.currency);}
   v("exp-paidby","POSIVA");
-  v("exp-note",am.length>1?"Amounts in the update: "+am.map(function(a){return a.currency+" "+a.amount.toLocaleString();}).join(", "):"");
+  var listed=am.map(function(a){return a.currency+" "+a.amount.toLocaleString();}).filter(function(t,k,arr){return arr.indexOf(t)===k;});
+  v("exp-note",listed.length>1?"Amounts in the update: "+listed.join(", "):"");
 }
