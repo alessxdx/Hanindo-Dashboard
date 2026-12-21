@@ -746,6 +746,7 @@ function toggleRow(i){
 function renderOthers(){
   pgHideStats();
   if(typeof NT_VIEW!=="undefined"&&NT_VIEW==="expenses")return renderExpenses();
+  if(typeof posivaSyncNav==="function")posivaSyncNav();
   /* search: every typed word must appear in the note, its date or its amount */
   const words=ntWords(),searching=words.length>0;
   const hit=x=>ntMatch(words,[x.o.desc,x.o.sub,x.o.value,x.o.cat,x.o.date,ntDateWords(x.o.date),ntFollow(x.o)?"follow up "+trkDateWords(x.o.fu):""]);

@@ -32,6 +32,41 @@ async function expLoad(){
 }
 
 function ntSetView(v){NT_VIEW=v;renderContent();}
+
+/* ---------- Posiva section of the sidebar ----------
+   Two shortcuts into the Notes page: the POSIVA updates category (with its
+   Summary) and the POSIVA expenses. Whichever one the page is showing is
+   the highlighted sidebar item; anything else on Notes highlights Notes. */
+var POSIVA_CAT_RE=/^posiva\b/i;
+function posivaCat(){
+  var c=(typeof OTHERS!=="undefined"?OTHERS:[]).map(function(o){return o.cat||"";}).find(function(c){return POSIVA_CAT_RE.test(c);});
+  return c||"POSIVA updates";
+}
+function posivaDept(){
+  return EXP_DEPTS.concat(EXPENSES.map(function(e){return e.department;})).find(function(d){return POSIVA_CAT_RE.test(d||"");})||"POSIVA";
+}
+function posivaGo(k){
+  NT_Q="";
+  if(k==="exp"){NT_VIEW="expenses";EXP_DEPT_SEL=posivaDept();}
+  else{NT_VIEW="notes";NT_CAT=posivaCat();}
+  /* a fresh page, so the writing box and lists are drawn for this view */
+  if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
+  navTo("others",null);
+  window.scrollTo(0,0);
+}
+function posivaWhich(){
+  if(typeof currentTab==="undefined"||currentTab!=="others")return "";
+  if(NT_VIEW==="expenses")return POSIVA_CAT_RE.test(EXP_DEPT_SEL||"")?"exp":"";
+  return POSIVA_CAT_RE.test(NT_CAT||"")?"notes":"";
+}
+function posivaSyncNav(){
+  var w=posivaWhich();
+  document.querySelectorAll(".nav-item[data-posiva]").forEach(function(b){b.classList.toggle("active",!!w&&b.getAttribute("data-posiva")===w);});
+  var notes=document.querySelector(".nav-item[data-tab='others']");
+  if(notes)notes.classList.toggle("active",typeof currentTab!=="undefined"&&currentTab==="others"&&!w);
+  var t=document.getElementById("page-title");
+  if(t&&typeof currentTab!=="undefined"&&currentTab==="others")t.textContent=w?(w==="exp"?"Posiva expenses":"Posiva updates"):(TAB_TITLES.others||"Notes");
+}
 /* ---------- search (one box for Notes and Expenses) ---------- */
 var NT_Q="";
 function ntSearchInput(v){
@@ -113,6 +148,7 @@ function expMonthKey(e){return (e.date||"").slice(0,7);}
 var EXP_MONTHS_LONG=["January","February","March","April","May","June","July","August","September","October","November","December"];
 
 function renderExpenses(bodyOnly){
+  posivaSyncNav();
   var content=document.getElementById("content");
   var head=ntViewChips();
   if(!EXP_LOADED){
