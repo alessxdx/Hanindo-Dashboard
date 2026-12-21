@@ -164,16 +164,23 @@ function ntPostDateBtn(){
   var iso=NT_POST_DATE||ntToday(),t=ntDateText(iso);
   return "<span class='nt-postcat nt-dpick"+(NT_POST_DATE?" set":"")+"' title='Date of this update'>"+
     "<svg viewBox='0 0 16 16' width='13' height='13' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='3' width='12' height='11' rx='2'/><path d='M2 6.5h12M5 1.5V4M11 1.5V4'/></svg>"+
-    (NT_POST_DATE?t:"Today")+ntDateInput(iso,"ntPostDateSet(this)","Date of this update, "+t)+"</span>";
+    "<span class='nt-dlbl'>"+(NT_POST_DATE?t:"Today")+"</span>"+
+    ntDateInput(iso,"ntPostDateSet(this)","Date of this update, "+t).replace("onchange=","oninput='ntPostDateSet(this)' onblur='ntPostDateSet(this)' onchange=")+"</span>";
 }
+/* the label is changed in place, also while the calendar is open: it must
+   never wait for the date field to lose the focus */
 function ntPostDateSync(){
-  var b=document.getElementById("nt-postdate");
-  if(b&&!b.contains(document.activeElement))b.innerHTML=ntPostDateBtn();
+  var b=document.getElementById("nt-postdate"),w=b&&b.querySelector(".nt-dpick");if(!w)return;
+  var iso=NT_POST_DATE||ntToday(),t=ntDateText(iso),inp=w.querySelector("input");
+  w.classList.toggle("set",!!NT_POST_DATE);
+  w.querySelector(".nt-dlbl").textContent=NT_POST_DATE?t:"Today";
+  inp.setAttribute("aria-label","Date of this update, "+t);
+  if(document.activeElement!==inp&&inp.value!==iso)inp.value=iso;
 }
 function ntPostDateSet(inp){
   if(inp.value&&!ntDateOk(inp.value))return;
   NT_POST_DATE=inp.value===ntToday()?"":inp.value;
-  inp.blur();ntPostDateSync();
+  ntPostDateSync();
 }
 async function ntDateSave(o,text){
   var old=o.date;if(old===text)return true;
