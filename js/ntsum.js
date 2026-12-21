@@ -96,25 +96,47 @@ function ntSumDate(d){
   var m=/^(\d{1,2})\s+([A-Za-z]{3})/.exec(String(d||"").trim());
   return m?m[1]+" "+m[2]:trkEsc(d||"");
 }
-function ntSumList(key,label,items){
-  if(!items.length)return "";
-  var all=!!NT_SUM_ALL[key],shown=all?items:items.slice(0,NT_SUM_MAX);
-  return "<div class='nt-sum-grp nt-sum-"+key+"'><div class='nt-sum-lbl'>"+label+"</div>"+
-    shown.map(function(l){
-      return "<a href='#' class='nt-sum-li' onclick='return ntSumJump(event,\""+trkEsc(l.id)+"\")'>"+
-        "<span class='nt-sum-d'>"+ntSumDate(l.date)+"</span><span class='nt-sum-t'>"+ntSumAmt(l.text)+
-        (l.lines&&l.lines.length?"<span class='nt-sum-sub'>"+l.lines.map(ntSumAmt).join("<br>")+"</span>":"")+"</span></a>";
-    }).join("")+
-    (items.length>NT_SUM_MAX?"<button class='nt-sum-more' onclick='ntSumToggle(\""+key+"\")'>"+(all?"Show fewer":"Show all "+items.length)+"</button>":"")+
-  "</div>";
+/* a money headline stops at its colon when lines follow ("I have received
+   three contracts from Mao Bo: 1. Global..." -> "...from Mao Bo") */
+function ntSumShortHead(t,hasLines){
+  var i=t.indexOf(":");
+  if(hasLines&&i>=12&&i<=90)t=t.slice(0,i);
+  return ntSumCut(t.replace(/[\s:]+$/,""),90);
+}
+function ntSumMore(key,n){
+  return n>NT_SUM_MAX?"<button class='nt-sum-more' onclick='ntSumToggle(\""+key+"\")'>"+(NT_SUM_ALL[key]?"Show fewer":"Show all "+n)+"</button>":"";
+}
+function ntSumShown(key,items){return NT_SUM_ALL[key]?items:items.slice(0,NT_SUM_MAX);}
+function ntSumOpen(id){return "<a href='#' onclick='return ntSumJump(event,\""+trkEsc(id)+"\")'";}
+/* Money: one small block per note, headline then its amounts as a list */
+function ntSumMoneyHtml(items){
+  return ntSumShown("money",items).map(function(l){
+    return ntSumOpen(l.id)+" class='nt-sum-m'>"+
+      "<div class='nt-sum-mh'><span class='nt-sum-chip'>"+ntSumDate(l.date)+"</span><span class='nt-sum-mt'>"+ntSumAmt(ntSumShortHead(l.text,l.lines.length))+"</span></div>"+
+      (l.lines.length?"<ul class='nt-sum-ul'>"+l.lines.map(function(m){return "<li>"+ntSumAmt(ntSumCut(m,150))+"</li>";}).join("")+"</ul>":"")+
+    "</a>";
+  }).join("")+ntSumMore("money",items.length);
+}
+/* What we've done: a small timeline of headlines */
+function ntSumDoneHtml(items){
+  return "<div class='nt-sum-tl'>"+ntSumShown("done",items).map(function(l){
+    return ntSumOpen(l.id)+" class='nt-sum-ti'><span class='nt-sum-d'>"+ntSumDate(l.date)+"</span><span class='nt-sum-tt'>"+ntSumAmt(ntSumCut(l.text,110))+"</span></a>";
+  }).join("")+"</div>"+ntSumMore("done",items.length);
 }
 /* the card for the open category, or "" when it has none */
 function ntSummaryHtml(cat,notes){
   if(!cat||!NT_SUM_CATS.test(cat)||!notes.length)return "";
   var it=ntSummaryItems(notes);
-  var body=ntSumList("money","Money",it.money)+ntSumList("done","What we've done",it.done);
-  if(!body)return "";
-  return "<div class='nt-card nt-sum'><div class='nt-sum-head'>Summary<span>updates itself as you post</span></div>"+body+"</div>";
+  if(!it.done.length)return "";
+  var last=it.done[0].date;
+  var col=function(key,label,n,html){return "<section class='nt-sum-col nt-sum-"+key+"'><div class='nt-sum-lbl'>"+label+"<span>"+n+"</span></div>"+html+"</section>";};
+  return "<div class='nt-card nt-sum'>"+
+    "<div class='nt-sum-head'><span class='nt-sum-h'>Summary</span>"+
+      "<span class='nt-sum-meta'>"+it.done.length+" updates"+(last?" &middot; latest "+ntSumDate(last):"")+" &middot; updates itself as you post</span></div>"+
+    "<div class='nt-sum-cols'>"+
+      (it.money.length?col("money","Money",it.money.length,ntSumMoneyHtml(it.money)):"")+
+      col("done","What we've done",it.done.length,ntSumDoneHtml(it.done))+
+    "</div></div>";
 }
 function ntSumToggle(key){
   NT_SUM_ALL[key]=!NT_SUM_ALL[key];
