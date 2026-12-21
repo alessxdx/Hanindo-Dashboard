@@ -322,7 +322,7 @@ function renderExpenses(bodyOnly){
 function expUpcomingHtml(up,cur,spent,ico){
   if(!up.length)return "";
   var sum=up.filter(function(e){return e.currency===cur;}).reduce(function(t,e){return t+e.amount;},0);
-  var rows=up.slice().sort(function(a,b){return (a.date||"9999").localeCompare(b.date||"9999");}).map(function(e){
+  var rows=up.slice().sort(function(a,b){return (a.date||"9999").localeCompare(b.date||"9999")||(a.createdAt||"").localeCompare(b.createdAt||"");}).map(function(e){
     var i=EXPENSES.indexOf(e),d=expSplitDesc(e.description),day=/^\d{4}-\d{2}-(\d{2})$/.exec(e.date||"");
     var when=e.period?trkEsc(e.period):(day?(+day[1])+" "+EXP_MON[+e.date.slice(5,7)-1]+" "+e.date.slice(0,4):"");
     return "<tr class='exp-tr'><td class='exp-td-d'>"+when+"</td>"+
