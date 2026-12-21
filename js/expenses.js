@@ -260,6 +260,29 @@ function renderExpenses(bodyOnly){
   var src=files.length?"<div class='exp-files'><span>Source file"+(files.length>1?"s":"")+"</span>"+files.map(function(a){
     return "<a class='trk-att' href='"+trkEsc(a.url)+"' data-name='"+trkEsc(a.name)+"' onclick='return trkViewFile(this)'>"+(typeof trkFileIcon==="function"?trkFileIcon(a.name)+" ":"")+trkEsc(a.name)+"</a>";
   }).join("")+"</div>":"";
+  /* POSIVA: one totals table (spent per category, total, received, net)
+     instead of the stat tiles and the two charts */
+  if(!searching&&POSIVA_CAT_RE.test(dept)){
+    var cn={};spent.forEach(function(e){var k=e.category||expSplitDesc(e.description).title;cn[k]=(cn[k]||0)+1;});
+    var allCats=Object.keys(cat).filter(function(k){return k!=="Everything else";});
+    spent.forEach(function(e){var k=e.category||expSplitDesc(e.description).title;if(allCats.indexOf(k)<0)allCats.push(k);});
+    var full={};spent.forEach(function(e){var k=e.category||expSplitDesc(e.description).title;full[k]=(full[k]||0)+e.amount;});
+    allCats.sort(function(x,y){return full[y]-full[x];});
+    var num=function(v){return v.toLocaleString(undefined,{maximumFractionDigits:2});};
+    var usd=function(v){var u=expUsd(v,cur);return u?"<small>"+u+"</small>":"";};
+    var trow=function(cls,label,n,v,sign,pct){return "<tr class='"+cls+"'><td>"+label+"</td><td class='exp-td-n'>"+(n||"")+"</td>"+
+      "<td class='exp-td-a'>"+(sign||"")+num(v)+" <span class='trk-r-cur'>"+trkEsc(cur)+"</span>"+usd(v)+"</td><td class='exp-td-n'>"+(pct===undefined?"":pct+"%")+"</td></tr>";};
+    var tot="<div class='exp-tot-wrap'><table class='exp-tbl exp-tot'><thead><tr><th>Spent on</th><th class='exp-td-n'>Entries</th><th class='exp-td-a'>Amount</th><th class='exp-td-n'>Share</th></tr></thead><tbody>"+
+      allCats.map(function(k){var pct=T.spent?Math.round(full[k]/T.spent*100):0;return trow("exp-tot-r",trkEsc(k),cn[k],full[k],"",pct<1&&full[k]?"&lt;1":pct);}).join("")+
+      "</tbody><tfoot>"+trow("exp-tot-sum","Total spent",spent.length,T.spent)+
+      (T.recv?trow("exp-tot-in","Received",all.filter(function(e){return e.kind==="received"&&e.currency===cur;}).length,T.recv,"+")+trow("exp-tot-net","Net spent","",T.spent-T.recv):"")+
+      "</tfoot></table></div>"+
+      (curs.length>1?"<div class='exp-other-cur'>Also: "+curs.slice(1).map(function(c){return expMoney(byCur[c].spent,c)+" spent";}).join(", ")+"</div>":"");
+    show(tabs+
+      "<div class='exp-head'><span class='exp-dept' style='color:"+color+"'>"+trkEsc(dept)+"</span><span class='nt-n2'>"+all.length+" entr"+(all.length===1?"y":"ies")+"</span></div>"+
+      tot+src+"<div class='exp-sec'>Entries</div>"+list);
+    return;
+  }
   show(tabs+
     "<div class='exp-head'><span class='exp-dept' style='color:"+color+"'>"+trkEsc(dept)+"</span><span class='nt-n2'>"+all.length+(searching?" of "+total:"")+" entr"+((searching?total:all.length)===1?"y":"ies")+"</span></div>"+
     stats+(searching?"":src+"<div class='exp-charts'>"+(bars?"<div>"+bars+"</div>":"")+(chart?"<div>"+chart+"</div>":"")+"</div>")+
