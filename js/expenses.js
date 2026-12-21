@@ -201,19 +201,23 @@ function renderExpenses(bodyOnly){
     if(!groups[k]){groups[k]=[];order.push(k);}groups[k].push(e);
   });
   var label=function(k){var m=/^(\d{4})-(\d{2})$/.exec(k);return m?EXP_MONTHS_LONG[+m[2]-1]+" "+m[1]:trkEsc(k);};
-  var list=order.map(function(k){
+  /* one table: a month row with its net total, then that month's entries */
+  var rows=order.map(function(k){
     var g=groups[k],net=g.reduce(function(t,e){return e.currency!==cur?t:t+(e.kind==="received"?-e.amount:e.amount);},0);
-    return "<div class='exp-month'><span>"+label(k)+"</span><b>"+expMoney(net,cur)+"</b></div>"+g.map(function(e){
+    return "<tr class='exp-tr-m'><td colspan='4'>"+label(k)+"<span>"+g.length+" entr"+(g.length===1?"y":"ies")+"</span></td><td class='exp-td-a'>"+expMoney(net,cur)+"</td><td></td></tr>"+g.map(function(e){
       var i=EXPENSES.indexOf(e),d=expSplitDesc(e.description),day=/^\d{4}-\d{2}-(\d{2})$/.exec(e.date||"");
-      var meta=[e.category,e.paidBy?(e.kind==="received"?"Received by ":"Paid by ")+e.paidBy:""].filter(Boolean).map(trkEsc).join(" &middot; ");
-      /* a period entry (e.g. Jan-Oct) has no day: no empty date column, the month heading already says when */
-      return "<div class='exp-item'>"+(!e.period&&day?"<div class='exp-day'>"+(+day[1])+"<span>"+EXP_MON[+e.date.slice(5,7)-1]+"</span></div>":"")+
-        "<div class='exp-main'><div class='exp-title'>"+trkEsc(d.title)+"</div>"+(d.more?"<div class='exp-more'>"+trkEsc(d.more)+"</div>":"")+
-          (meta?"<div class='exp-meta'>"+meta+"</div>":"")+(e.note?"<div class='exp-note'>"+trkEsc(e.note)+"</div>":"")+"</div>"+
-        "<div class='exp-amt"+(e.kind==="received"?" exp-in":"")+"'>"+(e.kind==="received"?"+":"")+expMoney(e.amount,e.currency)+(e.kind==="received"?"<small>received</small>":"")+"</div>"+
-        "<div class='nt-acts'>"+ico("edit","Edit","expOpenModal("+i+")")+ico("trash","Remove","expDelete("+i+")")+"</div></div>";
+      var when=e.period?trkEsc(e.period):(day?(+day[1])+" "+EXP_MON[+e.date.slice(5,7)-1]:"");
+      var rec=e.kind==="received";
+      return "<tr class='exp-tr"+(rec?" exp-tr-in":"")+"'><td class='exp-td-d'>"+when+"</td>"+
+        "<td class='exp-main'><div class='exp-title'>"+trkEsc(d.title)+"</div>"+(d.more?"<div class='exp-more'>"+trkEsc(d.more)+"</div>":"")+
+          (e.note?"<div class='exp-note'>"+trkEsc(e.note)+"</div>":"")+"</td>"+
+        "<td class='exp-td-c'>"+(e.category?"<span class='exp-cat'>"+trkEsc(e.category)+"</span>":"")+"</td>"+
+        "<td class='exp-td-p'>"+(e.paidBy?(rec?"<span class='exp-td-sm'>to </span>":"")+trkEsc(e.paidBy):"")+"</td>"+
+        "<td class='exp-td-a exp-amt"+(rec?" exp-in":"")+"'>"+(rec?"+":"")+expMoney(e.amount,e.currency)+(rec?"<small>received</small>":"")+"</td>"+
+        "<td class='exp-td-x'><div class='nt-acts'>"+ico("edit","Edit","expOpenModal("+i+")")+ico("trash","Remove","expDelete("+i+")")+"</div></td></tr>";
     }).join("");
   }).join("");
+  var list="<div class='exp-tbl-wrap'><table class='exp-tbl'><thead><tr><th>Date</th><th>Item</th><th>Category</th><th>Paid by</th><th class='exp-td-a'>Amount</th><th></th></tr></thead><tbody>"+rows+"</tbody></table></div>";
   /* source files (the same file can be on several rows): listed once */
   var seen={},files=[];
   all.forEach(function(e){(e.attachments||[]).forEach(function(a){if(a&&a.url&&!seen[a.url]){seen[a.url]=1;files.push(a);}});});
