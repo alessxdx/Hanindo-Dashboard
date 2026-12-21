@@ -12,7 +12,7 @@
    ============================================================ */
 
 var NT_SUM_CATS=/^posiva\b/i;  /* category names that get a summary */
-var NT_SUM_MAX=6;              /* lines per list before "Show all" */
+var NT_SUM_MAX=5;              /* lines per list before "Show all" */
 var NT_SUM_ALL={};             /* list -> showing all */
 
 var NT_SUM_MONEY_RE=new RegExp([
@@ -80,7 +80,7 @@ function ntSummaryItems(notes){
     if(o.value&&!/^[\s\-–—]*$/.test(o.value))money.unshift(String(o.value).trim());
     r.done.push({id:o._id,date:o.date||"",text:ntSumCut(head,170)});
     if(money.length||ntSumIsMoney(head))
-      r.money.push({id:o._id,date:o.date||"",text:ntSumCut(head,140),lines:money.slice(0,4).map(function(m){return ntSumCut(m,200);})});
+      r.money.push({id:o._id,date:o.date||"",text:ntSumCut(head,140),lines:money.slice(0,3).map(function(m){return ntSumCut(m,200);})});
   });
   return r;
 }
