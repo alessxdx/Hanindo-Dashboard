@@ -48,3 +48,15 @@ test("only POSIVA categories get the card, and amounts are bold", () => {
   assert.match(sb.ntSummaryHtml("POSIVA updates", notes), /class='nt-card nt-sum'/);
   assert.equal(sb.ntSumAmt("advance: CNY 60,000, due in 30 days"), "advance: <b>CNY 60,000</b>, due in 30 days");
 });
+
+test("money lines split into an item and an amount for the table", () => {
+  const sb = load();
+  const s = (l) => plain(sb.ntSumSplit(l));
+  assert.deepEqual(s("Running cost about RMB 4,000/year (server, data)"), { item: "Running cost · server, data", amount: "RMB 4,000/year" });
+  assert.deepEqual(s("RMB 2,000 on the website"), { item: "The website", amount: "RMB 2,000" });
+  assert.deepEqual(s("Capital 1 million yuan = $150,000"), { item: "Capital", amount: "1 million yuan ($150,000)" });
+  assert.deepEqual(s("Partner A 400,000"), { item: "Partner A", amount: "400,000" });
+  assert.deepEqual(s("The team has about RMB 5,000 in the account."), { item: "The team has about RMB 5,000 in the account", amount: "RMB 5,000" });
+  assert.deepEqual(s("Signed the contract"), { item: "Signed the contract", amount: "" });
+  assert.match(sb.ntSummaryHtml("POSIVA updates", notes), /<table class='nt-sum-tbl'>/);
+});
