@@ -30,6 +30,7 @@ function ntCatColor(c){
    only there, everything else only on Notes (NT_POSIVA, js/expenses.js) */
 function ntPosivaOn(){return typeof NT_POSIVA!=="undefined"&&NT_POSIVA;}
 function ntIsPosiva(c){return /^posiva\b/i.test(c||"");}
+function ntIsPosivaBg(c){return /^posiva\s+background\b/i.test(c||"");}
 function ntScope(o){return ntPosivaOn()?ntIsPosiva(o.cat):!ntIsPosiva(o.cat);}
 function ntInCat(o){return !NT_CAT||(!ntIsTerm(o)&&(NT_CAT===NT_PLAIN?!o.cat:o.cat===NT_CAT));}
 
