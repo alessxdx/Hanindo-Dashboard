@@ -4172,3 +4172,12 @@ font[size="7"]{font-size:2em;line-height:1.3}
 :root[data-theme="dark"] .nt-sum-money .nt-sum-lbl,:root[data-theme="dark"] .nt-sum-money .nt-sum-lbl span{color:#4ade80}
 :root[data-theme="dark"] .nt-sum-done .nt-sum-lbl,:root[data-theme="dark"] .nt-sum-done .nt-sum-lbl span{color:#60a5fa}
 :root[data-theme="dark"] .nt-sum-done .nt-sum-ti:before{background:#60a5fa}
+/* POSIVA totals table: coloured heading, only Total spent highlighted */
+.exp-tot thead th{background:var(--dc,#7c3aed);color:#fff!important;border-bottom:none;padding-top:9px;padding-bottom:9px}
+.exp-tot thead th:first-child{border-radius:8px 0 0 0}
+.exp-tot thead th:last-child{border-radius:0 8px 0 0}
+.exp-tot-top td{background:none}
+.exp-tot-sum td{background:color-mix(in srgb,var(--dc,#7c3aed) 12%,transparent)!important;border-bottom:none}
+.exp-tot-sum td:first-child{box-shadow:inset 4px 0 0 var(--dc,#7c3aed)}
+.exp-tot-sum .exp-td-a{color:var(--dc,#7c3aed)}
+.exp-tot-h td{color:var(--dc,#7c3aed);font-weight:700;border-bottom:2px solid color-mix(in srgb,var(--dc,#7c3aed) 35%,transparent)}

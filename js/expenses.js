@@ -286,7 +286,7 @@ function renderExpenses(bodyOnly){
     var trow=function(cls,label,n,v,sign,pct){return "<tr class='"+cls+"'><td>"+label+"</td><td class='exp-td-n'>"+(n||"")+"</td>"+
       "<td class='exp-td-a'>"+(sign||"")+num(v)+" <span class='trk-r-cur'>"+trkEsc(cur)+"</span>"+usd(v)+"</td><td class='exp-td-n'>"+(pct===undefined?"":pct+"%")+"</td></tr>";};
     /* the totals first, so the total spent is the first thing on the page */
-    var tot="<div class='exp-tot-wrap'><table class='exp-tbl exp-tot'><thead><tr><th></th><th class='exp-td-n'>Entries</th><th class='exp-td-a'>Amount</th><th class='exp-td-n'>Share</th></tr></thead>"+
+    var tot="<div class='exp-tot-wrap'><table class='exp-tbl exp-tot' style='--dc:"+color+"'><thead><tr><th></th><th class='exp-td-n'>Entries</th><th class='exp-td-a'>Amount</th><th class='exp-td-n'>Share</th></tr></thead>"+
       "<tbody class='exp-tot-top'>"+trow("exp-tot-sum","Total spent",spent.length,T.spent)+
       (T.recv?trow("exp-tot-in","Received",all.filter(function(e){return e.kind==="received"&&e.currency===cur;}).length,T.recv,"+")+trow("exp-tot-net","Net spent","",T.spent-T.recv):"")+
       "</tbody><tbody><tr class='exp-tot-h'><td colspan='4'>Spent on</td></tr>"+
