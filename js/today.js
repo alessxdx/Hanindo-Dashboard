@@ -92,7 +92,10 @@ function tdQuotes(){
   return out.sort(function(a,b){return a.days-b.days;});
 }
 
-function tdGo(tab,sel){navTo(tab,sel||null);if(typeof syncRoute==="function")syncRoute();window.scrollTo(0,0);}
+function tdGo(tab,sel){
+  window.scrollTo(0,0); /* before navTo, which then scrolls the list to the item */
+  navTo(tab,sel||null);if(typeof syncRoute==="function")syncRoute();
+}
 function tdGoAttr(tab,sel){return "tdGo("+JSON.stringify(tab)+","+JSON.stringify(sel||"")+")";}
 function tdAttr(js){return js.replace(/&/g,"&amp;").replace(/'/g,"&#39;");}
 function tdUSD(v){return typeof cbMoney==="function"?cbMoney(v):"$"+Math.round(v).toLocaleString();}

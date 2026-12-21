@@ -4072,3 +4072,7 @@ font[size="7"]{font-size:2em;line-height:1.3}
    timeline inside a project keeps the clear ones. */
 .trk-simple{--row-line:1px solid var(--divider)}
 .trk-simple th,.trk-simple .trk-band2 td,.trk-simple .trk-low-div td{border-bottom:1px solid var(--border-strong)}
+
+/* a list row opened from another page, marked for a moment (revealSelRow) */
+.row-flash td{animation:row-flash 2.5s ease-out}
+@keyframes row-flash{0%,40%{background:color-mix(in srgb,#fde68a 45%,var(--bg-stat))}}

@@ -10,6 +10,7 @@
 
 var TRK_PROJECTS=[],TRK_ENTRIES=[];
 var TRK_LOADED=false,TRK_MISSING=false;
+var TRK_REVEAL=false;        /* opened from another page: scroll the list to TRK_SEL */
 var TRK_SEL=null;            /* project id shown in detail view */
 var TRK_EXPAND=false;        /* list view: selected project opened full page */
 /* status chips are multi-select: an array of statuses, or ["stale"] alone */
@@ -618,6 +619,16 @@ function renderTracker(){
      opens the full page */
   if(TRK_SEL&&(TRK_VIEW==="cal"||TRK_EXPAND)){trkRenderDetail();window.scrollTo(0,0);return;}
   trkRenderList();
+  if(TRK_REVEAL&&TRK_SEL){
+    TRK_REVEAL=false;
+    /* a search or filter left on would hide the project: show the full list */
+    if(!revealSelRow()){
+      TRK_Q="";TRK_FOFFICE="";TRK_FSOL="";TRK_SHOW_LOW=true;TRK_FSTATUS=TRK_FSTATUS_DEFAULT.slice();
+      var p=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
+      if(TRK_FSTATUS.indexOf(p.status)<0)TRK_FSTATUS.push(p.status);
+      trkRenderList();revealSelRow();
+    }
+  }
 }
 
 function trkStaleOn(){return TRK_FSTATUS[0]==="stale";}

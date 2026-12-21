@@ -55,7 +55,19 @@ function navTo(tab, sel){
   // Close mobile sidebar after selection
   closeMobileSidebar();
 
+  /* opened from another page: the tracker shows the row once its list is there */
+  if(typeof TRK_REVEAL !== "undefined") TRK_REVEAL = tab === "tracker" && !!sel && !full;
   renderContent();
+  if(sel && !full && (tab === "custbase" || tab === "po")) revealSelRow();
+}
+/* brings the selected row of a list into view and marks it for a moment */
+function revealSelRow(){
+  var r = document.querySelector("#content .po-split tr.sel");
+  if(!r) return false;
+  r.scrollIntoView({block:"center"});
+  r.classList.add("row-flash");
+  setTimeout(function(){ r.classList.remove("row-flash"); }, 2500);
+  return true;
 }
 
 /* ===== THEME ===== */
