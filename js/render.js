@@ -860,7 +860,7 @@ async function postOtherQuick(){
   else if(ntDraft().trim()===text)ntDraftSave("");
   OTHERS.push(no);NT_POST_DATE="";NT_POST_FU="";NT_FILES=[];
   /* shown right away, also when another category is open */
-  if(NT_CAT&&!ntInCat(no))NT_CAT=no.cat||NT_PLAIN;
+  if(NT_CAT&&!ntInCat(no)&&(typeof ntScope!=="function"||ntScope(no)))NT_CAT=no.cat||NT_PLAIN;
   renderContent();
   const again=document.getElementById("others-quick");if(again)again.focus();
 }
