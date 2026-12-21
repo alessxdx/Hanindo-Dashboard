@@ -802,7 +802,7 @@ function renderOthers(){
       <div class="nt-text">${trkLines(x.o.desc)}</div>${x.o.sub?`<div class="nt-sub">${esc(x.o.sub)}</div>`:""}</div>`).join(""):"";
   const list=searching&&!all.length?`<div class="nt-empty">No ${NT_CAT?(NT_CAT===NT_PLAIN?"plain ":esc(NT_CAT)+" "):""}notes match <strong>${esc(NT_Q.trim())}</strong>.${NT_CAT&&found.length?` There are ${found.length} in All.`:""}</div>`:
     `${!searching?bgCards:""}${!searching&&typeof ntSummaryHtml==="function"?ntSummaryHtml(NT_CAT,all.map(x=>x.o)):""}
-    ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(ntPosivaOn()?"All Updates":NT_CAT?(NT_CAT===NT_PLAIN?"Plain Notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
+    ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(ntPosivaOn()?"All Updates":NT_CAT?(NT_CAT===NT_PLAIN?"Plain Notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntPosivaOn()?"":ntCatTools())}
       ${updates.length?byMonth(updates):`<div class="nt-empty">No updates yet. Anything you post above lands here and can be deleted with one click.</div>`}</div>`:""}
     ${records.length?`<div class="nt-card">${head("Records",records.length,"amounts and breakdowns")}${records.map(record).join("")}</div>`:""}
     ${terms.length?`<details class="nt-card nt-terms"${searching?" open":""}><summary>${head("Shipping Terms",terms.length,"Incoterms reference")}</summary><div class="nt-term-grid">${terms.map(term).join("")}</div></details>`:""}`;

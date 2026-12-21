@@ -23,7 +23,7 @@
    while after an edit). Anywhere else it is APP_VERSION, so files cache
    normally and change only when a deploy bumps the constant.
    BUMP APP_VERSION WHEN DEPLOYING, or returning visitors keep the old JS. */
-var APP_VERSION = "2026-12-21.20";
+var APP_VERSION = "2026-12-21.21";
 var ASSET_V=(location.hostname==="localhost"||location.hostname==="127.0.0.1"||location.protocol==="file:")
   ?Date.now():APP_VERSION;
 document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
@@ -246,7 +246,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
     <div class="modal-title" id="exp-modal-title">Add Expense</div>
     <div class="form-grid">
       <div class="form-group"><label>Department *</label><input id="exp-dept" list="exp-dept-list" placeholder="e.g. Fire fighting office"><datalist id="exp-dept-list"></datalist></div>
-      <div class="form-group"><label>Type</label><select id="exp-kind"><option value="spent">Money spent</option><option value="received">Money received</option></select></div>
+      <div class="form-group"><label>Type</label><select id="exp-kind"><option value="spent">Money spent</option><option value="received">Money received</option><option value="upcoming">Upcoming payment (not paid yet)</option></select></div>
       <div class="form-group"><label>Date</label><input id="exp-date" type="date"></div>
       <div class="form-group"><label>Period (optional)</label><input id="exp-period" placeholder="Shown instead of the date, e.g. Jan–Oct 2026"></div>
       <div class="form-group form-full"><label>Description *</label><textarea id="exp-desc" rows="3" placeholder="e.g. Office stationery"></textarea></div>

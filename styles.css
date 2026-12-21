@@ -4186,3 +4186,14 @@ font[size="7"]{font-size:2em;line-height:1.3}
    the months are small dividers inside All Updates */
 .nt-pv .nt-h,.nt-pv .nt-sum-h{font-size:18px;font-weight:700;color:var(--text-strong)}
 .nt-pv .exp-month>span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+
+/* Expenses: Upcoming Payments (agreed, not paid yet) */
+.exp-up-h{display:flex;align-items:baseline;gap:10px;color:#b45309}
+.exp-up-h span{font-size:12px;font-weight:500;color:var(--text-muted)}
+.exp-up thead th{background:#fff7ed;color:#9a3412}
+.exp-up tfoot td{font-weight:700;padding-top:8px;padding-bottom:8px}
+.exp-up .exp-up-sum td{background:#fff7ed;color:#9a3412;border-top:2px solid #fdba74}
+.exp-up .exp-up-after td{color:var(--text-muted);font-weight:600}
+.exp-paid-btn{border:1px solid #16a34a;color:#15803d;background:transparent;border-radius:6px;font:600 12px/1 inherit;padding:5px 8px;cursor:pointer;white-space:nowrap}
+.exp-paid-btn:hover{background:#16a34a;color:#fff}
+:root[data-theme="dark"] .exp-up thead th,:root[data-theme="dark"] .exp-up .exp-up-sum td{background:#3b2414;color:#fdba74}

@@ -10,7 +10,7 @@ var NT_VIEW="notes"; /* Notes page: "notes" or "expenses" */
 var EXP_DEPTS=["Fire fighting office","POSIVA"]; /* shown first, in this order */
 
 function expFromDb(r){return{_id:r.id,department:r.department||"",date:r.entry_date||"",period:r.period||"",description:r.description||"",
-  category:r.category||"",amount:Number(r.amount)||0,currency:r.currency||"IDR",kind:r.kind==="received"?"received":"spent",
+  category:r.category||"",amount:Number(r.amount)||0,currency:r.currency||"IDR",kind:r.kind==="received"||r.kind==="upcoming"?r.kind:"spent",
   paidBy:r.paid_by||"",note:r.note||"",attachments:Array.isArray(r.attachments)?r.attachments:[],createdAt:r.created_at||""};}
 /* department heading colour = the matching Project Tracker solution colour
    ("Fire fighting office" → Fire fighting red, "POSIVA" → Posiva violet) */
@@ -188,6 +188,10 @@ function renderExpenses(bodyOnly){
     return ntMatch(words,[e.description,e.category,e.paidBy,e.note,e.period,ntDateWords(e.date),e.amount,e.currency,e.kind]);
   });
   var all=found.filter(function(e){return e.department===dept;});
+  /* upcoming payments (kind "upcoming": agreed, not paid yet) have their own
+     table and are left out of every total until they are marked paid */
+  var up=all.filter(function(e){return e.kind==="upcoming";});
+  all=all.filter(function(e){return e.kind!=="upcoming";});
   var total=EXPENSES.filter(function(e){return e.department===dept;}).length;
   /* typing in the search only swaps what is below it */
   var show=function(html){
@@ -208,6 +212,7 @@ function renderExpenses(bodyOnly){
     var n=found.filter(function(e){return e.department===d;}).length;
     return "<button class='exp-tab"+(d===dept?" on":"")+"' style='--dc:"+(expDeptColor(d)||"var(--accent)")+"' onclick='expSetDept("+JSON.stringify(d).replace(/'/g,"&#39;")+")'>"+trkEsc(d)+"<span>"+n+"</span></button>";
   }).join("")+"</div>";
+  if(!all.length&&up.length)return show(tabs+expUpcomingHtml(up,up[0].currency,0,ico));
   if(!all.length){
     var other=depts.filter(function(d){return found.some(function(e){return e.department===d;});});
     show(tabs+"<div class='nt-empty'>"+(searching?"No "+trkEsc(dept)+" expenses match <strong>"+trkEsc(NT_Q.trim())+"</strong>."+(other.length?" There are matches in "+other.map(trkEsc).join(", ")+".":""):
@@ -303,13 +308,43 @@ function renderExpenses(bodyOnly){
       (curs.length>1?"<div class='exp-other-cur'>Also: "+curs.slice(1).map(function(c){return expMoney(byCur[c].spent,c)+" spent";}).join(", ")+"</div>":"");
     show(tabs+
       "<div class='exp-head'><span class='exp-dept' style='color:"+color+"'>"+trkEsc(dept)+"</span><span class='nt-n2'>"+all.length+" entr"+(all.length===1?"y":"ies")+"</span></div>"+
-      tot+src+"<div class='exp-sec'>Entries</div>"+list);
+      tot+expUpcomingHtml(up,cur,T.spent,ico)+src+"<div class='exp-sec'>Entries</div>"+list);
     return;
   }
   show(tabs+
     "<div class='exp-head'><span class='exp-dept' style='color:"+color+"'>"+trkEsc(dept)+"</span><span class='nt-n2'>"+all.length+(searching?" of "+total:"")+" entr"+((searching?total:all.length)===1?"y":"ies")+"</span></div>"+
-    stats+(searching?"":src+"<div class='exp-charts'>"+(bars?"<div>"+bars+"</div>":"")+(chart?"<div>"+chart+"</div>":"")+"</div>")+
+    stats+expUpcomingHtml(up,cur,T.spent,ico)+(searching?"":src+"<div class='exp-charts'>"+(bars?"<div>"+bars+"</div>":"")+(chart?"<div>"+chart+"</div>":"")+"</div>")+
     "<div class='exp-sec'>"+(searching?"Matching Entries":"Entries")+"</div>"+list);
+}
+
+/* the Upcoming Payments table: due, item, amount, Mark paid; its total and
+   what the total spent becomes once they are all paid */
+function expUpcomingHtml(up,cur,spent,ico){
+  if(!up.length)return "";
+  var sum=up.filter(function(e){return e.currency===cur;}).reduce(function(t,e){return t+e.amount;},0);
+  var rows=up.slice().sort(function(a,b){return (a.date||"9999").localeCompare(b.date||"9999");}).map(function(e){
+    var i=EXPENSES.indexOf(e),d=expSplitDesc(e.description),day=/^\d{4}-\d{2}-(\d{2})$/.exec(e.date||"");
+    var when=e.period?trkEsc(e.period):(day?(+day[1])+" "+EXP_MON[+e.date.slice(5,7)-1]+" "+e.date.slice(0,4):"");
+    return "<tr class='exp-tr'><td class='exp-td-d'>"+when+"</td>"+
+      "<td class='exp-main'><div class='exp-title'>"+trkEsc(d.title)+"</div>"+(d.more?"<div class='exp-more'>"+trkEsc(d.more)+"</div>":"")+(e.note?"<div class='exp-note'>"+trkEsc(e.note)+"</div>":"")+"</td>"+
+      "<td class='exp-td-c'>"+(e.category?"<span class='exp-cat'>"+trkEsc(e.category)+"</span>":"")+"</td>"+
+      "<td class='exp-td-a exp-amt'>"+expMoney(e.amount,e.currency)+"</td>"+
+      "<td class='exp-td-x'><div class='nt-acts'><button class='exp-paid-btn' title='Mark as paid: it moves into the money spent' onclick='expMarkPaid("+i+")'>Mark paid</button>"+ico("edit","Edit","expOpenModal("+i+")")+ico("trash","Remove","expDelete("+i+")")+"</div></td></tr>";
+  }).join("");
+  var foot="<tr class='exp-up-sum'><td colspan='3'>Upcoming total</td><td class='exp-td-a'>"+expMoney(sum,cur)+"</td><td></td></tr>"+
+    (spent?"<tr class='exp-up-after'><td colspan='3'>Total spent once these are paid</td><td class='exp-td-a'>"+expMoney(spent+sum,cur)+"</td><td></td></tr>":"");
+  return "<div class='exp-sec exp-up-h'>Upcoming Payments<span>not paid yet, not in the totals above</span></div>"+
+    "<div class='exp-tbl-wrap'><table class='exp-tbl exp-up'><thead><tr><th>Due</th><th>Item</th><th>Category</th><th class='exp-td-a'>Amount</th><th></th></tr></thead><tbody>"+rows+"</tbody><tfoot>"+foot+"</tfoot></table></div>";
+}
+/* an upcoming payment was paid: it becomes money spent, dated today */
+async function expMarkPaid(i){
+  var e=EXPENSES[i];if(!e||e.kind!=="upcoming")return;
+  if(!confirm("Mark as paid today?\n"+e.description.split("\n")[0]+"\n"+expMoney(e.amount,e.currency)))return;
+  var today=new Date().toISOString().slice(0,10);
+  var r=await fetch(SB_URL+"/rest/v1/expenses?id=eq."+e._id,{method:"PATCH",headers:sbH(),body:JSON.stringify({kind:"spent",entry_date:today,period:null})});
+  if(!r.ok){alert("Couldn't save. Nothing was changed.");return;}
+  e.kind="spent";e.date=today;e.period="";
+  renderExpenses();
 }
 
 /* ---------- add / edit ---------- */
@@ -332,7 +367,7 @@ async function expSave(){
   if(!g("exp-dept")||!g("exp-desc")||isNaN(amt)){alert("Department, description and amount are needed.");return;}
   var m=document.getElementById("modal-expense"),idx=m.getAttribute("data-edit-idx"),old=idx!==""?EXPENSES[+idx]:null;
   var e={department:g("exp-dept"),date:g("exp-date"),period:g("exp-period"),description:g("exp-desc"),category:g("exp-cat"),
-    amount:amt,currency:g("exp-currency")||"IDR",kind:g("exp-kind")==="received"?"received":"spent",paidBy:g("exp-paidby"),note:g("exp-note")};
+    amount:amt,currency:g("exp-currency")||"IDR",kind:g("exp-kind")==="received"||g("exp-kind")==="upcoming"?g("exp-kind"):"spent",paidBy:g("exp-paidby"),note:g("exp-note")};
   var r;
   if(old){
     r=await fetch(SB_URL+"/rest/v1/expenses?id=eq."+old._id,{method:"PATCH",headers:sbH(),body:JSON.stringify(expToDb(e))});
