@@ -806,6 +806,22 @@ function poEdit(id){
   m.classList.add("open");
 }
 var PO_EDIT_SEC="";            /* section of the PO in the form */
+/* Save a PO's lines in one request (all or none). Returns the lines with
+   their new ids; throws with the reason when the database refuses. */
+async function poInsertLines(poId,lines){
+  if(!lines.length)return [];
+  var rows=await trkInsert("po_lines",lines.map(function(l){l.poId=poId;return poLineToDb(l);}));
+  if(!Array.isArray(rows)||rows.length!==lines.length)throw new Error("the lines weren't saved");
+  return rows.map(dbToPoLine);
+}
+/* Remove a PO's lines: onlyThese=true removes just those ids (undo of a
+   failed save), false removes every line of the PO except them. */
+async function poDeleteLines(poId,ids,onlyThese){
+  var f=ids.length?"&id="+(onlyThese?"in":"not.in")+".("+ids.join(",")+")":"";
+  if(onlyThese&&!ids.length)return true;
+  try{return (await fetch(SB_URL+"/rest/v1/po_lines?po_id=eq."+poId+f,{method:"DELETE",headers:sbH()})).ok;}
+  catch(e){return false;}
+}
 async function poSave(){
   var num=document.getElementById("po-number").value.trim();
   var fireM=document.getElementById("modal-po").classList.contains("po-fire");
@@ -844,25 +860,32 @@ async function poSave(){
   try{
     var poId;
     if(editId){
-      var r1=await fetch(SB_URL+"/rest/v1/purchase_orders?id=eq."+editId,{method:"PATCH",headers:sbH(),body:JSON.stringify(poToDb(p))});
-      if(!r1.ok)throw new Error("HTTP "+r1.status+" — "+(await r1.text()).slice(0,200));
+      /* Lines are swapped safely: the new lines go in first (all in one
+         request, so all or none), then the header, and only then are the
+         old lines removed. A failure at any step leaves the PO's lines in
+         the database as they were, never half gone. */
+      var added=await poInsertLines(editId,lines);
+      var r1;
+      try{r1=await fetch(SB_URL+"/rest/v1/purchase_orders?id=eq."+editId,{method:"PATCH",headers:sbH(),body:JSON.stringify(poToDb(p))});}
+      catch(e){r1=null;}
+      if(!r1||!r1.ok){
+        await poDeleteLines(editId,added.map(function(l){return l._id;}),true);
+        throw new Error(r1?"HTTP "+r1.status+" — "+(await r1.text()).slice(0,200):"no connection to the database");
+      }
       poId=editId;
-      /* replace the lines wholesale — simplest and safe (they're small) */
-      await fetch(SB_URL+"/rest/v1/po_lines?po_id=eq."+editId,{method:"DELETE",headers:sbH()});
       var idx=PO_LIST.findIndex(function(x){return x._id===editId;});
       if(idx>-1){p._id=editId;p.createdAt=PO_LIST[idx].createdAt;PO_LIST[idx]=p;}
-      PO_LINES=PO_LINES.filter(function(l){return l.poId!==editId;});
+      var oldGone=await poDeleteLines(editId,added.map(function(l){return l._id;}),false);
+      PO_LINES=PO_LINES.filter(function(l){return l.poId!==editId;}).concat(added);
+      if(!oldGone)alert("The PO was saved, but its old lines couldn't be removed, so some may show twice. Reload the page and check this PO.");
     }else{
       var r=await trkInsert("purchase_orders",poToDb(p));
       if(!r||!r[0])throw new Error("insert failed");
       p._id=r[0].id;p.createdAt=r[0].created_at;poId=p._id;
+      try{var made=await poInsertLines(poId,lines);}
+      catch(e){await sbDelete("purchase_orders",poId);throw e;} /* no PO without its lines */
       PO_LIST.push(p);
-    }
-    for(var j=0;j<lines.length;j++){
-      lines[j].poId=poId;
-      var rl=await trkInsert("po_lines",poLineToDb(lines[j]));
-      if(rl&&rl[0])lines[j]._id=rl[0].id;
-      PO_LINES.push(lines[j]);
+      PO_LINES=PO_LINES.concat(made);
     }
   }catch(err){hideLoad();alert("Save failed: "+err.message);return;}
   hideLoad();
@@ -878,7 +901,7 @@ async function poDelete(){
   if(!confirm("Delete PO "+(p?p.poNumber:"")+" and its lines permanently?"))return;
   var costsBefore=pxSnap();
   showLoad("Deleting...");
-  await sbDelete("purchase_orders",editId); /* lines cascade */
+  if(!(await sbDelete("purchase_orders",editId))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;} /* lines cascade */
   PO_LIST=PO_LIST.filter(function(x){return x._id!==editId;});
   PO_LINES=PO_LINES.filter(function(l){return l.poId!==editId;});
   hideLoad();
@@ -1024,13 +1047,10 @@ async function poBulkImport(pdfs){
       var r=await trkInsert("purchase_orders",poToDb(p));
       if(!r||!r[0])throw new Error("insert failed");
       p._id=r[0].id;p.createdAt=r[0].created_at;
+      try{var got=await poInsertLines(p._id,d.lines);}
+      catch(e){await sbDelete("purchase_orders",p._id);throw e;} /* no PO without its lines */
       PO_LIST.push(p);
-      for(var j=0;j<d.lines.length;j++){
-        d.lines[j].poId=p._id;
-        var rl=await trkInsert("po_lines",poLineToDb(d.lines[j]));
-        if(rl&&rl[0])d.lines[j]._id=rl[0].id;
-        PO_LINES.push(d.lines[j]);
-      }
+      PO_LINES=PO_LINES.concat(got);
       made++;
       if(poGap(p))gaps.push(p.poNumber+" ("+poGapTxt(poGap(p),p.currency)+")");
     }catch(err){failed.push(a.name+" — "+err.message);}

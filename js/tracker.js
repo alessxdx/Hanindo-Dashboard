@@ -1967,12 +1967,12 @@ async function trkToggleLost(){
   var id=m.getAttribute("data-edit-id");
   var p=TRK_PROJECTS.find(function(x){return x._id===id;});
   if(!p)return;
-  if(p.status==="Lost"){p.status="Enquiry";p.status=trkDerivedStatus(p);}
-  else p.status="Lost";
+  var was=p.status,next=was==="Lost"?(p.status="Enquiry",trkDerivedStatus(p)):"Lost";
+  p.status=was;
   showLoad("Saving...");
-  try{
-    await fetch(SB_URL+"/rest/v1/tracker_projects?id=eq."+p._id,{method:"PATCH",headers:sbH(),body:JSON.stringify({status:p.status})});
-  }catch(err){console.error("Status update failed:",err);}
+  try{await sbPatch("tracker_projects",p._id,{status:next});}
+  catch(err){sbNotSaved(err,"The status");return;}
+  p.status=next;
   hideLoad();
   closeModal("modal-trk-project");
   renderTracker();
@@ -2142,7 +2142,7 @@ async function trkDeleteProject(){
   var p=TRK_PROJECTS.find(function(x){return x._id===editId;});
   if(!confirm("Delete \""+(p?p.name:"this project")+"\" and its whole timeline permanently?"))return;
   showLoad("Deleting...");
-  await sbDelete("tracker_projects",editId); /* entries cascade in DB */
+  if(!(await sbDelete("tracker_projects",editId))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;} /* entries cascade in DB */
   TRK_PROJECTS=TRK_PROJECTS.filter(function(x){return x._id!==editId;});
   TRK_ENTRIES=TRK_ENTRIES.filter(function(e){return e.projectId!==editId;});
   TRK_SEL=null;
@@ -2378,10 +2378,8 @@ async function trkSaveEntry(){
     var proj=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
     var lvl=document.getElementById("te-payment").value;
     if(proj&&proj.payment!==lvl){
-      proj.payment=lvl;
-      try{
-        await fetch(SB_URL+"/rest/v1/tracker_projects?id=eq."+proj._id,{method:"PATCH",headers:sbH(),body:JSON.stringify({payment:lvl})});
-      }catch(err){console.error("Payment update failed:",err);}
+      try{await sbPatch("tracker_projects",proj._id,{payment:lvl});proj.payment=lvl;}
+      catch(err){console.error("Payment update failed:",err);alert("The entry was saved, but the project's payment status wasn't: "+err.message);}
     }
   }else if(oldType==="Payment received")await trkResyncPayment(TRK_SEL);
   if(typeof trkPoApply==="function")await trkPoApply(TRK_SEL);
@@ -2396,10 +2394,8 @@ async function trkResyncPayment(projId){
   var proj=TRK_PROJECTS.find(function(x){return x._id===projId;});
   if(!proj||!proj.payment)return;
   if(TRK_ENTRIES.some(function(e){return e.projectId===projId&&e.type==="Payment received";}))return;
-  proj.payment="";
-  try{
-    await fetch(SB_URL+"/rest/v1/tracker_projects?id=eq."+projId,{method:"PATCH",headers:sbH(),body:JSON.stringify({payment:null})});
-  }catch(err){console.error("Payment reset failed:",err);}
+  try{await sbPatch("tracker_projects",projId,{payment:null});proj.payment="";}
+  catch(err){console.error("Payment reset failed:",err);alert("The project's payment status couldn't be reset: "+err.message);}
 }
 async function trkDeleteEntry(){
   var m=document.getElementById("modal-trk-entry");
@@ -2407,7 +2403,7 @@ async function trkDeleteEntry(){
   if(!editId)return;
   if(!confirm("Delete this timeline entry permanently?"))return;
   showLoad("Deleting...");
-  await sbDelete("tracker_entries",editId);
+  if(!(await sbDelete("tracker_entries",editId))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   var gone=TRK_ENTRIES.find(function(x){return x._id===editId;});
   TRK_ENTRIES=TRK_ENTRIES.filter(function(x){return x._id!==editId;});
   if(gone&&gone.type==="Payment received")await trkResyncPayment(gone.projectId);

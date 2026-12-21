@@ -984,11 +984,13 @@ function toggleList(id,kind){
 /* One click, no confirm box: the toast's Undo puts it straight back */
 async function deleteOtherQuick(i){
   const item=OTHERS[i];if(!item)return;
+  if(item._id&&!(await sbDelete("others",item._id))){alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   OTHERS.splice(i,1);renderContent();
-  if(item._id)await sbDelete("others",item._id);
   showUndoToast("Update deleted",async function(){
     const back=Object.assign({},item);delete back._id;
-    const r=await sbInsert("others",oToDb(back));if(r&&r[0])back._id=r[0].id;
+    const r=await sbInsert("others",oToDb(back));
+    if(!r||!r[0]){alert("Couldn't bring the update back: no answer from the database. Please try Undo again.");return false;}
+    back._id=r[0].id;
     OTHERS.push(back);renderContent();
   });
 }
@@ -1045,12 +1047,14 @@ async function saveSpare(i){
   showLoad("Saving...");
   if(i===undefined||i===null){
     var r=await sbInsert("spares",sToDb(updated));
-    if(r&&r[0])updated._id=r[0].id;
+    if(!r||!r[0]){sbNotSaved("couldn't reach the database","The part");return;}
+    updated._id=r[0].id;
     SPARES.push(updated);
   } else {
     var existing=SPARES[i];
     if(existing&&existing._id){
-      await fetch(SB_URL+"/rest/v1/spares?id=eq."+existing._id,{method:"PATCH",headers:sbH(),body:JSON.stringify(sToDb(updated))});
+      try{await sbPatch("spares",existing._id,sToDb(updated));}
+      catch(err){sbNotSaved(err,"The part");return;}
       updated._id=existing._id;
     }
     SPARES[i]=updated;
@@ -1064,7 +1068,7 @@ async function deleteSpare(i){
   if(!confirm("Remove this entry?"))return;
   var item=SPARES[i];
   showLoad("Deleting...");
-  if(item&&item._id)await sbDelete("spares",item._id);
+  if(item&&item._id&&!(await sbDelete("spares",item._id))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   SPARES.splice(i,1);
   hideLoad();
   renderContent();
@@ -1076,7 +1080,7 @@ async function deleteSpareFromModal(){
   if(!confirm("Delete this entry permanently?"))return;
   var item=SPARES[i];
   showLoad("Deleting...");
-  if(item&&item._id)await sbDelete("spares",item._id);
+  if(item&&item._id&&!(await sbDelete("spares",item._id))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   SPARES.splice(i,1);
   hideLoad();
   closeSpareModal();
