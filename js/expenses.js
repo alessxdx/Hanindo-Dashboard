@@ -54,7 +54,7 @@ function notesGo(btn){
   setTab(btn);
 }
 function posivaCat(){
-  var c=(typeof OTHERS!=="undefined"?OTHERS:[]).map(function(o){return o.cat||"";}).find(function(c){return POSIVA_CAT_RE.test(c);});
+  var c=(typeof OTHERS!=="undefined"?OTHERS:[]).map(function(o){return o.cat||"";}).find(function(c){return POSIVA_CAT_RE.test(c)&&!ntIsPosivaBg(c);});
   return c||"POSIVA updates";
 }
 function posivaDept(){

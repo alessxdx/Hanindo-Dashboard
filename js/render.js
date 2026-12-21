@@ -795,8 +795,13 @@ function renderOthers(){
     <div class="nt-term-h"><span class="nt-code">${esc(parts[0])}</span><span class="nt-term-name">${esc(parts.slice(1).join(" — "))}</span>${btn("edit","Edit",`editOther(${i})`)}</div>
     ${o.sub?`<div class="nt-sub">${esc(o.sub)}</div>`:""}</div>`;};
   const head=(title,n,hint,tools)=>`<div class="nt-head"><span class="nt-h">${title}</span><span class="nt-n2">${n}</span>${hint?`<span class="nt-hint">${hint}</span>`:""}${tools||""}</div>`;
+  /* Posiva Updates: the standing Background notes (category "POSIVA background",
+     e.g. the company bank accounts) sit at the top, above the Summary */
+  const bgCards=typeof ntPosivaOn==="function"&&ntPosivaOn()&&!ntIsPosivaBg(NT_CAT)?
+    found.filter(x=>ntIsPosivaBg(x.o.cat)).map(x=>`<div class="nt-card nt-bg" data-nid="${esc(x.o._id)}"><div class="nt-head"><span class="nt-h">Background</span>${x.o.date?`<span class="nt-hint">updated ${esc(x.o.date)}</span>`:""}<span class="nt-bg-acts">${btn("edit","Edit background",`editOther(${x.i})`)}</span></div>
+      <div class="nt-text">${trkLines(x.o.desc)}</div>${x.o.sub?`<div class="nt-sub">${esc(x.o.sub)}</div>`:""}</div>`).join(""):"";
   const list=searching&&!all.length?`<div class="nt-empty">No ${NT_CAT?(NT_CAT===NT_PLAIN?"plain ":esc(NT_CAT)+" "):""}notes match <strong>${esc(NT_Q.trim())}</strong>.${NT_CAT&&found.length?` There are ${found.length} in All.`:""}</div>`:
-    `${!searching&&typeof ntSummaryHtml==="function"?ntSummaryHtml(NT_CAT,all.map(x=>x.o)):""}
+    `${!searching?bgCards:""}${!searching&&typeof ntSummaryHtml==="function"?ntSummaryHtml(NT_CAT,all.map(x=>x.o)):""}
     ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(NT_CAT?(NT_CAT===NT_PLAIN?"Plain Notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
       ${updates.length?byMonth(updates):`<div class="nt-empty">No updates yet. Anything you post above lands here and can be deleted with one click.</div>`}</div>`:""}
     ${records.length?`<div class="nt-card">${head("Records",records.length,"amounts and breakdowns")}${records.map(record).join("")}</div>`:""}
