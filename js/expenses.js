@@ -272,11 +272,13 @@ function renderExpenses(bodyOnly){
     var usd=function(v){var u=expUsd(v,cur);return u?"<small>"+u+"</small>":"";};
     var trow=function(cls,label,n,v,sign,pct){return "<tr class='"+cls+"'><td>"+label+"</td><td class='exp-td-n'>"+(n||"")+"</td>"+
       "<td class='exp-td-a'>"+(sign||"")+num(v)+" <span class='trk-r-cur'>"+trkEsc(cur)+"</span>"+usd(v)+"</td><td class='exp-td-n'>"+(pct===undefined?"":pct+"%")+"</td></tr>";};
-    var tot="<div class='exp-tot-wrap'><table class='exp-tbl exp-tot'><thead><tr><th>Spent on</th><th class='exp-td-n'>Entries</th><th class='exp-td-a'>Amount</th><th class='exp-td-n'>Share</th></tr></thead><tbody>"+
-      allCats.map(function(k){var pct=T.spent?Math.round(full[k]/T.spent*100):0;return trow("exp-tot-r",trkEsc(k),cn[k],full[k],"",pct<1&&full[k]?"&lt;1":pct);}).join("")+
-      "</tbody><tfoot>"+trow("exp-tot-sum","Total spent",spent.length,T.spent)+
+    /* the totals first, so the total spent is the first thing on the page */
+    var tot="<div class='exp-tot-wrap'><table class='exp-tbl exp-tot'><thead><tr><th></th><th class='exp-td-n'>Entries</th><th class='exp-td-a'>Amount</th><th class='exp-td-n'>Share</th></tr></thead>"+
+      "<tbody class='exp-tot-top'>"+trow("exp-tot-sum","Total spent",spent.length,T.spent)+
       (T.recv?trow("exp-tot-in","Received",all.filter(function(e){return e.kind==="received"&&e.currency===cur;}).length,T.recv,"+")+trow("exp-tot-net","Net spent","",T.spent-T.recv):"")+
-      "</tfoot></table></div>"+
+      "</tbody><tbody><tr class='exp-tot-h'><td colspan='4'>Spent on</td></tr>"+
+      allCats.map(function(k){var pct=T.spent?Math.round(full[k]/T.spent*100):0;return trow("exp-tot-r",trkEsc(k),cn[k],full[k],"",pct<1&&full[k]?"&lt;1":pct);}).join("")+
+      "</tbody></table></div>"+
       (curs.length>1?"<div class='exp-other-cur'>Also: "+curs.slice(1).map(function(c){return expMoney(byCur[c].spent,c)+" spent";}).join(", ")+"</div>":"");
     show(tabs+
       "<div class='exp-head'><span class='exp-dept' style='color:"+color+"'>"+trkEsc(dept)+"</span><span class='nt-n2'>"+all.length+" entr"+(all.length===1?"y":"ies")+"</span></div>"+
