@@ -137,11 +137,12 @@ function ntSumSplit(line){
 function ntSumMoneyHtml(items){
   var rows=ntSumShown("money",items).map(function(l){
     var go=" onclick='ntSumJump(event,\""+trkEsc(l.id)+"\")'";
-    var lines=l.lines.map(ntSumSplit);
+    /* only lines with an amount make rows; the headline row stands alone otherwise */
+    var lines=l.lines.map(ntSumSplit).filter(function(x){return x.amount;});
     var head="<tr class='nt-sum-tr-h'"+go+"><td class='nt-sum-td-d'>"+ntSumDate(l.date)+"</td>"+
       "<td colspan='"+(lines.length?2:1)+"'>"+trkEsc(ntSumShortHead(l.text,lines.length))+"</td>"+(lines.length?"":"<td class='nt-sum-td-a nt-sum-none'>—</td>")+"</tr>";
     return head+lines.map(function(x){
-      return "<tr"+go+"><td></td><td class='nt-sum-td-i'>"+trkEsc(ntSumCut(x.item,110))+"</td>"+
+      return "<tr"+go+"><td></td><td class='nt-sum-td-i'>"+trkEsc(ntSumCut(x.item,140))+"</td>"+
         "<td class='nt-sum-td-a'>"+(x.amount?trkEsc(x.amount):"<span class='nt-sum-none'>—</span>")+"</td></tr>";
     }).join("");
   }).join("");
