@@ -4161,3 +4161,6 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .exp-tot-net td{font-weight:700;color:var(--text-strong)}
 .exp-tot-net .exp-td-a{font-size:16px}
 .exp-tot-h td{padding:16px 10px 6px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);border-bottom:1px solid var(--border)}
+/* Posiva updates: "Add to expenses" on a note with an amount */
+.nt-ico-exp svg{stroke:#15803d}
+.nt-ico-ok svg{stroke:var(--text-faint)}

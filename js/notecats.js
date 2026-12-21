@@ -26,12 +26,17 @@ function ntCatClean(s){
 function ntCatColor(c){
   return (c&&c!==NT_PLAIN&&typeof expDeptColor==="function"&&expDeptColor(c))||"var(--accent)";
 }
+/* Notes and the sidebar's Posiva section split the notes: Posiva notes show
+   only there, everything else only on Notes (NT_POSIVA, js/expenses.js) */
+function ntPosivaOn(){return typeof NT_POSIVA!=="undefined"&&NT_POSIVA;}
+function ntIsPosiva(c){return /^posiva\b/i.test(c||"");}
+function ntScope(o){return ntPosivaOn()?ntIsPosiva(o.cat):!ntIsPosiva(o.cat);}
 function ntInCat(o){return !NT_CAT||(!ntIsTerm(o)&&(NT_CAT===NT_PLAIN?!o.cat:o.cat===NT_CAT));}
 
 /* the row of categories above the writing box; list = the notes found by the search */
 function ntCatRow(list){
   if(!OTHERS_HAS_CAT)return "";
-  var cats=ntCats(),n=function(f){return list.filter(f).length;};
+  var cats=ntCats().filter(function(c){return ntPosivaOn()===ntIsPosiva(c);}),n=function(f){return list.filter(f).length;};
   if(!cats.length)return "";
   var tab=function(key,label,count){
     return "<button class='exp-tab"+(NT_CAT===key?" on":"")+"' aria-pressed='"+(NT_CAT===key)+"' style='--dc:"+ntCatColor(key)+"' data-cat='"+trkEsc(key===NT_PLAIN?"plain":key)+"' onclick='ntCatTab(this)'>"+label+"<span>"+count+"</span></button>";
@@ -288,6 +293,9 @@ function ntTitle(o){
 /* from the Today page: the note, in view and marked for a moment */
 function ntOpenNote(id){
   NT_VIEW="notes";NT_CAT="";NT_Q="";
+  /* a Posiva note opens in the Posiva section */
+  var on=OTHERS.find(function(o){return o._id===id;});
+  if(typeof NT_POSIVA!=="undefined"){NT_POSIVA=!!(on&&ntIsPosiva(on.cat));if(NT_POSIVA){NT_CAT=on.cat;NT_POST_CAT=on.cat;}}
   tdGo("others","");
   var el=document.querySelector('[data-nid="'+id+'"]');if(!el)return;
   el.scrollIntoView({block:"start"});window.scrollBy(0,-80);
