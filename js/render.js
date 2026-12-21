@@ -802,7 +802,7 @@ function renderOthers(){
       <div class="nt-text">${trkLines(x.o.desc)}</div>${x.o.sub?`<div class="nt-sub">${esc(x.o.sub)}</div>`:""}</div>`).join(""):"";
   const list=searching&&!all.length?`<div class="nt-empty">No ${NT_CAT?(NT_CAT===NT_PLAIN?"plain ":esc(NT_CAT)+" "):""}notes match <strong>${esc(NT_Q.trim())}</strong>.${NT_CAT&&found.length?` There are ${found.length} in All.`:""}</div>`:
     `${!searching?bgCards:""}${!searching&&typeof ntSummaryHtml==="function"?ntSummaryHtml(NT_CAT,all.map(x=>x.o)):""}
-    ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(NT_CAT?(NT_CAT===NT_PLAIN?"Plain Notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
+    ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(ntPosivaOn()?"All Updates":NT_CAT?(NT_CAT===NT_PLAIN?"Plain Notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
       ${updates.length?byMonth(updates):`<div class="nt-empty">No updates yet. Anything you post above lands here and can be deleted with one click.</div>`}</div>`:""}
     ${records.length?`<div class="nt-card">${head("Records",records.length,"amounts and breakdowns")}${records.map(record).join("")}</div>`:""}
     ${terms.length?`<details class="nt-card nt-terms"${searching?" open":""}><summary>${head("Shipping Terms",terms.length,"Incoterms reference")}</summary><div class="nt-term-grid">${terms.map(term).join("")}</div></details>`:""}`;
@@ -817,11 +817,11 @@ function renderOthers(){
     /* the box can be drawn before the notes load: show the button once files are known to work */
     const att=document.querySelector(".nt-attach");if(att)att.hidden=!OTHERS_HAS_ATT;
     box.innerHTML=list;
-    box.parentElement.classList.toggle("nt-searching",searching);
+    box.parentElement.classList.toggle("nt-searching",searching);box.parentElement.classList.toggle("nt-pv",ntPosivaOn());
     ntMark(box,words);
     return;
   }
-  document.getElementById("content").innerHTML=`<div class="nt-page nt-simple${searching?" nt-searching":""}">${typeof ntViewChips==="function"?ntViewChips():""}
+  document.getElementById("content").innerHTML=`<div class="nt-page nt-simple${searching?" nt-searching":""}${ntPosivaOn()?" nt-pv":""}">${typeof ntViewChips==="function"?ntViewChips():""}
     <div id="nt-cats">${ntPosivaOn()?"":ntCatRow(found.map(x=>x.o))}</div>
     <div class="nt-card nt-compose nt-box">
       <div class="nt-opts"><span id="nt-postcat">${ntPostCatBtn()}</span><span id="nt-postdate">${ntPostDateBtn()}</span><span id="nt-postfu">${ntPostFuBtn()}</span></div>
