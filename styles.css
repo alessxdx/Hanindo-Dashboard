@@ -4197,3 +4197,6 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .exp-paid-btn{border:1px solid #16a34a;color:#15803d;background:transparent;border-radius:6px;font:600 12px/1 inherit;padding:5px 8px;cursor:pointer;white-space:nowrap}
 .exp-paid-btn:hover{background:#16a34a;color:#fff}
 :root[data-theme="dark"] .exp-up thead th,:root[data-theme="dark"] .exp-up .exp-up-sum td{background:#3b2414;color:#fdba74}
+.nt-simple .exp-up .nt-acts{opacity:1;align-items:center}
+.exp-up .nt-acts .nt-ico{opacity:.45}
+.exp-up tr:hover .nt-acts .nt-ico{opacity:1}
