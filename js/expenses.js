@@ -38,6 +38,16 @@ function ntSetView(v){NT_VIEW=v;renderContent();}
    Summary) and the POSIVA expenses. Whichever one the page is showing is
    the highlighted sidebar item; anything else on Notes highlights Notes. */
 var POSIVA_CAT_RE=/^posiva\b/i;
+var NT_POSIVA=false; /* true while the page is the Posiva section */
+/* Reference > Notes: everything but Posiva */
+function notesGo(btn){
+  NT_POSIVA=false;NT_Q="";
+  if(POSIVA_CAT_RE.test(NT_CAT||""))NT_CAT="";
+  if(POSIVA_CAT_RE.test(NT_POST_CAT||""))NT_POST_CAT="";
+  if(POSIVA_CAT_RE.test(EXP_DEPT_SEL||""))EXP_DEPT_SEL="";
+  if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
+  setTab(btn);
+}
 function posivaCat(){
   var c=(typeof OTHERS!=="undefined"?OTHERS:[]).map(function(o){return o.cat||"";}).find(function(c){return POSIVA_CAT_RE.test(c);});
   return c||"POSIVA updates";
@@ -46,18 +56,20 @@ function posivaDept(){
   return EXP_DEPTS.concat(EXPENSES.map(function(e){return e.department;})).find(function(d){return POSIVA_CAT_RE.test(d||"");})||"POSIVA";
 }
 function posivaGo(k){
-  NT_Q="";
+  NT_Q="";NT_POSIVA=true;
   if(k==="exp"){NT_VIEW="expenses";EXP_DEPT_SEL=posivaDept();}
   else{NT_VIEW="notes";NT_CAT=posivaCat();NT_POST_CAT=NT_CAT;} /* new posts land in POSIVA too */
   /* a fresh page, so the writing box and lists are drawn for this view */
   if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
   navTo("others",null);
   window.scrollTo(0,0);
+  /* the updates' "Add to expenses" buttons check what is already recorded */
+  if(k!=="exp"&&!EXP_LOADED)expLoad().then(function(){if(currentTab==="others"&&NT_VIEW==="notes")renderOthers();}).catch(function(){});
 }
 function posivaWhich(){
   if(typeof currentTab==="undefined"||currentTab!=="others")return "";
-  if(NT_VIEW==="expenses")return POSIVA_CAT_RE.test(EXP_DEPT_SEL||"")?"exp":"";
-  return POSIVA_CAT_RE.test(NT_CAT||"")?"notes":"";
+  if(!NT_POSIVA)return "";
+  return NT_VIEW==="expenses"?"exp":"notes";
 }
 function posivaSyncNav(){
   var w=posivaWhich();
@@ -161,7 +173,8 @@ function renderExpenses(bodyOnly){
     content.innerHTML="<div class='nt-page nt-simple'>"+head+"<div class='nt-empty'>The expenses table isn't set up yet. Run <b>supabase/setup.sql</b> once in the Supabase SQL editor, then reload.</div></div>";
     return;
   }
-  var depts=EXP_DEPTS.concat(EXPENSES.map(function(e){return e.department;}).filter(function(d,i,a){return d&&EXP_DEPTS.indexOf(d)<0&&a.indexOf(d)===i;}).sort());
+  var depts=EXP_DEPTS.concat(EXPENSES.map(function(e){return e.department;}).filter(function(d,i,a){return d&&EXP_DEPTS.indexOf(d)<0&&a.indexOf(d)===i;}).sort())
+    .filter(function(d){return NT_POSIVA===POSIVA_CAT_RE.test(d);}); /* Posiva only in its own section */
   var dept=depts.indexOf(EXP_DEPT_SEL)>-1?EXP_DEPT_SEL:depts[0];
   var color=expDeptColor(dept)||"var(--accent)";
   var words=ntWords(),searching=words.length>0;
@@ -185,7 +198,7 @@ function renderExpenses(bodyOnly){
     return "<button class='nt-ico"+(kind==="edit"?"":" nt-ico-del")+"' title='"+title+"' aria-label='"+title+"' onclick='"+fn+"'><svg viewBox='0 0 24 24' aria-hidden='true'>"+path+"</svg></button>";
   };
   /* department switch, each with its entry count */
-  var tabs="<div class='exp-tabs'>"+depts.map(function(d){
+  var tabs=depts.length<2?"":"<div class='exp-tabs'>"+depts.map(function(d){
     var n=found.filter(function(e){return e.department===d;}).length;
     return "<button class='exp-tab"+(d===dept?" on":"")+"' style='--dc:"+(expDeptColor(d)||"var(--accent)")+"' onclick='expSetDept("+JSON.stringify(d).replace(/'/g,"&#39;")+")'>"+trkEsc(d)+"<span>"+n+"</span></button>";
   }).join("")+"</div>";
@@ -322,7 +335,8 @@ async function expSave(){
     if(!r||!r[0]){alert("Couldn't save. Nothing was added.");return;}
     e._id=r[0].id;e.createdAt=r[0].created_at||"";EXPENSES.push(e);
   }
-  closeModal("modal-expense");renderExpenses();
+  closeModal("modal-expense");
+  if(NT_VIEW==="expenses")renderExpenses();else renderContent();
 }
 async function expDelete(i){
   var e=EXPENSES[i];if(!e||!confirm("Remove this expense?\n"+e.description.split("\n")[0]))return;
@@ -330,3 +344,47 @@ async function expDelete(i){
   EXPENSES.splice(i,1);closeModal("modal-expense");renderExpenses();
 }
 function expDeleteFromModal(){var idx=document.getElementById("modal-expense").getAttribute("data-edit-idx");if(idx!=="")expDelete(+idx);}
+
+/* ---------- costs in Posiva updates -> Expenses ----------
+   A Posiva update that names an amount gets an "Add to expenses" button:
+   it opens the expense form filled in from the update (date, first line,
+   amount, currency), to check and save. When POSIVA expenses already
+   hold that amount the button shows a tick instead (still clickable). */
+var NT_EXP_AMT=/(?:\b(RMB|CNY|USD|SGD|IDR|EUR|Rp)\.?\s?|([$¥€]|元)\s?)(\d(?:[\d,]*\d)?(?:\.\d+)?)|\b(\d(?:[\d,]*\d)?(?:\.\d+)?)\s?(RMB|CNY|USD|SGD|IDR|EUR|yuan|元)\b/gi;
+function ntExpAmounts(text){
+  var out=[],m;NT_EXP_AMT.lastIndex=0;
+  var plain=String(text||"").replace(/\*+|__/g,"");
+  while((m=NT_EXP_AMT.exec(plain))){
+    var cur=(m[1]||m[2]||m[5]||"").toUpperCase(),v=parseFloat((m[3]||m[4]||"").replace(/,/g,""));
+    if(isNaN(v)||v<10)continue;
+    cur=cur==="RMB"||cur==="YUAN"||cur==="元"||cur==="¥"?"CNY":cur==="$"?"USD":cur==="€"?"EUR":cur==="RP"?"IDR":cur;
+    var ls=plain.lastIndexOf("\n",m.index)+1,le=plain.indexOf("\n",m.index);
+    out.push({amount:v,currency:cur||"CNY",line:plain.slice(ls,le<0?plain.length:le).replace(/^\s*(?:[•\-–]|\d+[.)])\s+/,"").trim()});
+  }
+  return out;
+}
+function ntExpKnown(a){
+  return EXPENSES.some(function(e){return POSIVA_CAT_RE.test(e.department)&&Math.abs(e.amount-a.amount)<0.01&&e.currency===a.currency;});
+}
+function ntExpBtn(o,i){
+  if(!NT_POSIVA)return "";
+  var am=ntExpAmounts(o.desc);if(!am.length)return "";
+  var known=EXP_LOADED&&am.every(ntExpKnown);
+  return "<button class='nt-ico nt-ico-exp"+(known?" nt-ico-ok":"")+"' title='"+(known?"These amounts are already in Posiva expenses. Click to add another":"Add to Posiva expenses")+"' aria-label='Add to expenses' onclick='ntExpAdd("+i+")'>"+
+    "<svg viewBox='0 0 24 24' aria-hidden='true'>"+(known?"<path d='M5 12l4 4 10-10'/>":"<rect x='3' y='5' width='18' height='14' rx='2'/><path d='M3 10h18M12 13v4M10 15h4'/>")+"</svg></button>";
+}
+function ntExpAdd(i){
+  var o=OTHERS[i];if(!o)return;
+  var am=ntExpAmounts(o.desc),pick=am.find(function(a){return !EXP_LOADED||!ntExpKnown(a);})||am[0];
+  var first=String(o.desc||"").split("\n").map(function(l){return l.replace(/\*+|__/g,"").replace(/^\s*(?:[•\-–]|\d+[.)])\s+/,"").trim();}).filter(Boolean)[0]||"";
+  expOpenModal();
+  var v=function(id,val){var el=document.getElementById(id);if(el)el.value=val;};
+  v("exp-dept",posivaDept());v("exp-kind","spent");
+  var iso=typeof ntDateIso==="function"&&ntDateIso(o.date);if(iso)v("exp-date",iso);
+  v("exp-period","");
+  v("exp-desc",pick&&pick.line&&pick.line!==first?first.replace(/:$/,"")+": "+pick.line:first);
+  if(pick){v("exp-amount",pick.amount);v("exp-currency",pick.currency);}
+  v("exp-paidby","POSIVA");
+  var listed=am.map(function(a){return a.currency+" "+a.amount.toLocaleString();}).filter(function(t,k,arr){return arr.indexOf(t)===k;});
+  v("exp-note",listed.length>1?"Amounts in the update: "+listed.join(", "):"");
+}

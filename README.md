@@ -15,7 +15,7 @@ Live site: https://alessxdx.github.io/Hanindo-Dashboard/ (sign-in required)
 | Pricing Calculator | Selling prices from buying prices, using editable markup rules |
 | Model Comparison | Side-by-side printer specs |
 | Prices | Buying prices and spare parts, CUSTOM or Automotive |
-| Notes | Free notes with categories, follow-up dates and files, plus the Expenses tab. The POSIVA updates category opens with a Summary (js/ntsum.js) of the money lines and what has been done, rebuilt from its notes so it is always current |
+| Notes | Free notes with categories, follow-up dates and files, plus the Expenses tab. The POSIVA updates category opens with a Summary (js/ntsum.js) of the money lines and what has been done, rebuilt from its notes so it is always current. Posiva notes and expenses live only in the sidebar's Posiva section; a Posiva update with an amount has an Add to expenses button |
 
 The site also installs as a phone app (it has a web manifest and icons).
 

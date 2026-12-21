@@ -752,7 +752,7 @@ function renderOthers(){
   const hit=x=>ntMatch(words,[x.o.desc,x.o.sub,x.o.value,x.o.cat,x.o.date,ntDateWords(x.o.date),ntFollow(x.o)?"follow up "+trkDateWords(x.o.fu):""]);
   const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
   ntCatCheck();
-  const found=OTHERS.map((o,i)=>({o:o,i:i})).filter(x=>!searching||hit(x));
+  const found=OTHERS.map((o,i)=>({o:o,i:i})).filter(x=>(!searching||hit(x))&&(typeof ntScope!=="function"||ntScope(x.o)));
   const all=found.filter(x=>ntInCat(x.o));
   const newest=(a,b)=>(b.o.created||"").localeCompare(a.o.created||"")||b.i-a.i;
   const isTerm=x=>x.o.value==="Shipping term";
@@ -786,7 +786,7 @@ function renderOthers(){
   };
   const update=x=>{const o=x.o,i=x.i;return `<div class="nt-upd" data-nid="${esc(o._id)}">${dateBlock(o.date,i)}
     <div class="nt-body">${ntMetaLine(o,i)}<div class="nt-text">${trkLines(o.desc)}</div>${o.atts&&o.atts.length?`<div class="nt-files">${attClipsHtml(o.atts)}</div>`:""}${o.sub?`<div class="nt-sub">${esc(o.sub)}</div>`:""}</div>
-    <div class="nt-acts">${ntFuIcon(i)}${ntCatIcon(i)}${btn("edit","Edit",`editOther(${i})`)}${btn("del","Delete",`deleteOtherQuick(${i})`)}</div></div>`;};
+    <div class="nt-acts">${typeof ntExpBtn==="function"?ntExpBtn(o,i):""}${ntFuIcon(i)}${ntCatIcon(i)}${btn("edit","Edit",`editOther(${i})`)}${btn("del","Delete",`deleteOtherQuick(${i})`)}</div></div>`;};
   const record=x=>{const o=x.o,i=x.i;return `<div class="nt-rec" data-nid="${esc(o._id)}">
     <div class="nt-body">${ntMetaLine(o,i)}<div class="nt-title">${fmtInline(esc(o.desc))}${o.date?`<span class="nt-when">${esc(o.date)}</span>`:""}</div>${o.sub?`<div class="nt-sub">${esc(o.sub)}</div>`:""}</div>
     <div class="nt-amt">${esc(o.value)}</div>
@@ -807,7 +807,7 @@ function renderOthers(){
   const box=document.getElementById("nt-list");
   if(box){
     ntCatClose();
-    document.getElementById("nt-cats").innerHTML=ntCatRow(found.map(x=>x.o));
+    document.getElementById("nt-cats").innerHTML=ntPosivaOn()?"":ntCatRow(found.map(x=>x.o));
     ntPostCatSync();ntPostDateSync();ntPostFuSync();
     /* the box can be drawn before the notes load: show the button once files are known to work */
     const att=document.querySelector(".nt-attach");if(att)att.hidden=!OTHERS_HAS_ATT;
@@ -817,7 +817,7 @@ function renderOthers(){
     return;
   }
   document.getElementById("content").innerHTML=`<div class="nt-page nt-simple${searching?" nt-searching":""}">${typeof ntViewChips==="function"?ntViewChips():""}
-    <div id="nt-cats">${ntCatRow(found.map(x=>x.o))}</div>
+    <div id="nt-cats">${ntPosivaOn()?"":ntCatRow(found.map(x=>x.o))}</div>
     <div class="nt-card nt-compose nt-box">
       <div class="nt-opts"><span id="nt-postcat">${ntPostCatBtn()}</span><span id="nt-postdate">${ntPostDateBtn()}</span><span id="nt-postfu">${ntPostFuBtn()}</span></div>
       <textarea id="others-quick" rows="4" placeholder="Write an update…" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();postOtherQuick();}else listKeys(event)" oninput="listInput(event)"></textarea>
@@ -860,7 +860,7 @@ async function postOtherQuick(){
   else if(ntDraft().trim()===text)ntDraftSave("");
   OTHERS.push(no);NT_POST_DATE="";NT_POST_FU="";NT_FILES=[];
   /* shown right away, also when another category is open */
-  if(NT_CAT&&!ntInCat(no))NT_CAT=no.cat||NT_PLAIN;
+  if(NT_CAT&&!ntInCat(no)&&(typeof ntScope!=="function"||ntScope(no)))NT_CAT=no.cat||NT_PLAIN;
   renderContent();
   const again=document.getElementById("others-quick");if(again)again.focus();
 }
