@@ -4027,3 +4027,43 @@ font[size="7"]{font-size:2em;line-height:1.3}
 /* Tracker: the Fire Fighting Department logo has a second line, so it is taller */
 .trk-band2-logo.trk-band2-logo-tall[src*="citra-fire-band"]{height:40px;vertical-align:-12px}
 @media (max-width:700px){.trk-band2-logo.trk-band2-logo-tall[src*="citra-fire-band"]{height:32px;vertical-align:-9px}}
+
+/* ===== calendar on date fields (js/calendar.js) ===== */
+.cal-pop{
+  position:fixed;z-index:9500;box-sizing:border-box;width:292px;padding:12px;user-select:none;
+  background:var(--bg-modal);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);
+  font-family:'Montserrat',sans-serif;color:var(--text);
+}
+.cal-pop button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.cal-pop .cal-title{display:inline-flex;align-items:center;gap:5px;font-size:14.5px;font-weight:700;color:var(--text-strong);padding:7px 10px;border-radius:8px}
+.cal-title svg{color:var(--text-muted)}
+.cal-pop .cal-nav{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:var(--text-muted)}
+.cal-pop .cal-title:hover,.cal-pop .cal-nav:hover{background:var(--bg-hover);color:var(--text-strong)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-wd{font-size:11px;font-weight:600;color:var(--text-muted);text-align:center;padding:4px 0 6px}
+.cal-pop .cal-d{height:36px;border-radius:9px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.cal-pop .cal-d.we{color:var(--text-muted)}
+.cal-pop .cal-d.out{color:var(--text-faint);opacity:.55}
+.cal-months{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 0}
+.cal-pop .cal-m{height:46px;border-radius:9px;font-size:13px;font-weight:500}
+.cal-pop .cal-d:hover,.cal-pop .cal-m:hover{background:var(--bg-hover);color:var(--text-strong);opacity:1}
+.cal-pop .cal-d.cur{box-shadow:inset 0 0 0 1.5px var(--border-strong)}
+.cal-pop .cal-d.now,.cal-pop .cal-m.now{color:var(--accent-text);font-weight:700;background:var(--accent-soft);opacity:1}
+.cal-pop .cal-d.on,.cal-pop .cal-m.on{background:var(--accent);color:#fff;font-weight:700;box-shadow:none;opacity:1}
+.cal-pop button:disabled{opacity:.3;cursor:default;pointer-events:none}
+.cal-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--divider)}
+.cal-pop .cal-link{font-size:13px;font-weight:600;color:var(--accent-text);padding:6px 10px;border-radius:8px}
+.cal-pop .cal-link:hover{background:var(--accent-soft)}
+.cal-pop .cal-clear{color:var(--text-muted)}
+.cal-pop .cal-clear:hover{background:var(--bg-hover)}
+
+/* ===== Resolve a note's follow-up (Today and Notes) ===== */
+.nt-done{display:inline-flex;align-items:center;gap:5px;flex:none;font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;padding:4px 10px;border:1px solid var(--border-strong);border-radius:999px;background:var(--bg-stat);color:var(--badge-po-fg);cursor:pointer;white-space:nowrap}
+.nt-done:hover{background:var(--badge-po-bg);border-color:var(--badge-po-fg)}
+.nt-meta{align-items:center}
+.nt-meta .nt-done{margin:0 0 4px}
+.td-rowd{display:flex;align-items:center;gap:8px;border-bottom:var(--row-line)}
+.td-rowd .td-row{flex:1;min-width:0;width:auto;border-bottom:none}
+.td-rowd .nt-done{margin-right:6px}
+@media (max-width:700px){.nt-done{padding:8px 12px}}

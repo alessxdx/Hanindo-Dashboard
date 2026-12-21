@@ -125,13 +125,15 @@ function tdRow(o){
   /* the customer is left out when the project name already starts with it */
   var cust=o.cust&&String(o.name||"").toLowerCase().indexOf(String(o.cust).toLowerCase())===0?"":(o.cust||"");
   var sub=[tdEsc(cust),o.sub||""].filter(Boolean).join(" &middot; ");
-  return "<button class='td-row' onclick='"+tdAttr(o.js||tdGoAttr(o.go,o.sel))+"'>"+(o.note?TD_NOTE_LEAD:tdFlagLead(o.country))+
+  var row="<button class='td-row' onclick='"+tdAttr(o.js||tdGoAttr(o.go,o.sel))+"'>"+(o.note?TD_NOTE_LEAD:tdFlagLead(o.country))+
     "<span class='td-main'><span class='td-name'>"+tdEsc(o.name)+"</span>"+
       "<span class='td-sub'>"+sub+"</span></span>"+
     (o.badge?"<span class='td-badge'>"+o.badge+"</span>":"")+
     (o.right?"<span class='td-right'>"+o.right+"</span>":"")+
     "<span class='td-go'>&rsaquo;</span>"+
   "</button>";
+  /* a note can be resolved right here, without opening it */
+  return o.done?"<div class='td-rowd'>"+row+o.done+"</div>":row;
 }
 function tdCard(title,count,body,empty,cls){
   return "<section class='td-card"+(cls?" "+cls:"")+"'><div class='td-card-head'>"+tdIcon(title)+"<h2>"+title+"</h2>"+(count?"<span class='td-n2'>"+count+"</span>":"")+"</div>"+
@@ -171,7 +173,7 @@ function renderToday(){
   quiet.sort(function(a,b){return b.f.days-a.f.days;});
   soon.sort(function(a,b){return a.f.date.localeCompare(b.f.date);});
   var fuRow=function(x){
-    if(x.n)return tdRow({name:ntTitle(x.n),badge:trkFollowText(x.f),note:true,
+    if(x.n)return tdRow({done:ntDoneBtn(x.n),name:ntTitle(x.n),badge:trkFollowText(x.f),note:true,
       sub:["Note",tdEsc(x.n.cat||""),tdEsc(x.n.date||"")].filter(Boolean).join(" &middot; "),js:"ntOpenNote("+JSON.stringify(x.n._id)+")"});
     var last=trkLastDate(x.p,act);
     return tdRow({name:x.p.name,cust:x.p.customer,country:x.p.country,badge:trkFollowText(x.f),

@@ -156,7 +156,7 @@ function ntDateIso(t){
 function ntDateText(iso){var p=iso.split("-");return (+p[2])+" "+EXP_MON[+p[1]-1]+" "+p[0];}
 /* a date field laid invisibly over what is shown: a click or tap opens the calendar */
 function ntDateInput(iso,fn,label){
-  return "<input type='date' value='"+trkEsc(iso)+"' min='2000-01-01' max='2099-12-31' aria-label='"+trkEsc(label)+"' onclick='try{this.showPicker()}catch(e){}' onchange='"+fn+"'>";
+  return "<input type='date' value='"+trkEsc(iso)+"' min='2000-01-01' max='2099-12-31' aria-label='"+trkEsc(label)+"' onchange='"+fn+"'>";
 }
 /* half-typed years (0002, 0202) and an emptied field are not dates */
 function ntDateOk(v){return /^20\d\d-\d\d-\d\d$/.test(v);}
@@ -216,7 +216,15 @@ function ntFollow(o){
 function ntMetaLine(o,i){
   var f=ntFollow(o),c=ntCatTag(o,i);
   if(!f)return c;
-  return "<div class='nt-meta'>"+c+"<button class='nt-cat nt-fu"+(f.days>0?" late":f.days===0?" now":"")+"' title='Change or finish the follow-up' aria-haspopup='listbox' onclick='ntFuMenu(this,"+i+")'>"+NT_BELL+trkFollowText(f)+"</button></div>";
+  return "<div class='nt-meta'>"+c+"<button class='nt-cat nt-fu"+(f.days>0?" late":f.days===0?" now":"")+"' title='Change or finish the follow-up' aria-haspopup='listbox' onclick='ntFuMenu(this,"+i+")'>"+NT_BELL+trkFollowText(f)+"</button>"+ntDoneBtn(o)+"</div>";
+}
+/* Resolve: takes the follow-up off the note (on the note and on Today), with Undo */
+function ntDoneBtn(o){
+  if(!o._id)return "";
+  return "<button type='button' class='nt-done' title='Resolved: stop following up on this note' onclick='ntDone(\""+o._id+"\")'><svg viewBox=\"0 0 16 16\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 8.5l3.2 3.2L13 4.8\"/></svg>Resolve</button>";
+}
+function ntDone(id){
+  var o=OTHERS.find(function(x){return x._id===id;});if(o)ntFuSet(o,"");
 }
 function ntFuIcon(i){
   if(!OTHERS_HAS_FU)return "";
@@ -245,7 +253,7 @@ function ntFuMenu(btn,i){
   var row=function(v,label,note,on){return "<div class='dd-item"+(on?" on":"")+"' role='option' aria-selected='"+!!on+"' data-v='"+v+"'><span class='dd-check'>"+(on?"&#10003;":"")+"</span><span class='dd-lbl'>"+label+"</span>"+(note?"<span class='nt-fu-d'>"+note+"</span>":"")+"</div>";};
   var day=function(iso){return new Date(iso+"T00:00:00").toLocaleDateString("en-GB",{weekday:"short"})+" "+ntDateText(iso).replace(/ \d{4}$/,"");};
   var preset=opts.some(function(x){return x[0]===cur;});
-  m.innerHTML=(cur?"<div class='dd-group'>Follow up "+ntDateText(cur)+"</div>"+row("",o?"&#10003; Done, remove follow-up":"No follow-up","",false):"<div class='dd-group'>Follow up</div>")+
+  m.innerHTML=(cur?"<div class='dd-group'>Follow up "+ntDateText(cur)+"</div>"+row("",o?"&#10003; Resolved, remove follow-up":"No follow-up","",false):"<div class='dd-group'>Follow up</div>")+
     "<div role='listbox'>"+opts.map(function(x){return row(x[0],x[1],day(x[0]),x[0]===cur);}).join("")+"</div>"+
     "<div class='dd-item nt-dpick nt-fu-pick"+(cur&&!preset?" on":"")+"'><span class='dd-check'>"+(cur&&!preset?"&#10003;":"")+"</span><span class='dd-lbl nt-fu-cal'><svg viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2' y='3' width='12' height='11' rx='2'/><path d='M2 6.5h12M5 1.5V4M11 1.5V4'/></svg>Calendar</span>"+
       (cur&&!preset?"<span class='nt-fu-d'>"+day(cur)+"</span>":"")+ntDateInput(cur||ntPlus(1),"","Follow-up date").replace("min='2000-01-01'","min='"+ntToday()+"'")+"</div>";
@@ -264,7 +272,7 @@ async function ntFuSave(o,v){
 }
 async function ntFuSet(o,v){
   var old=o.fu||"";if(old===v)return;
-  if(await ntFuSave(o,v))showUndoToast(v?"Follow up "+ntDateText(v):"Follow-up done",function(){ntFuSave(o,old);});
+  if(await ntFuSave(o,v))showUndoToast(v?"Follow up "+ntDateText(v):"Follow-up resolved",function(){ntFuSave(o,old);});
 }
 /* Follow-up field of the Add / Edit note form */
 function ntFuField(val){
