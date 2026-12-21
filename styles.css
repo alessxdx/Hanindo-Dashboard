@@ -4144,3 +4144,20 @@ font[size="7"]{font-size:2em;line-height:1.3}
   .exp-tr-m td{border:none}
   .exp-tr-m td:last-child{display:none}
 }
+
+/* Expenses, POSIVA: the totals table at the top */
+.exp-tot-wrap{overflow-x:auto;margin:6px 0 14px}
+.exp-tot{max-width:640px}
+.exp-tot th:first-child,.exp-tot td:first-child{width:auto}
+.exp-tot .exp-td-n{text-align:right;width:70px;white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.exp-tot td{padding:7px 10px}
+.exp-tot .exp-td-a{width:180px;font-weight:600;color:var(--text-strong)}
+.exp-tot .exp-td-a small{display:block;font-size:11px;font-weight:400;color:var(--text-faint)}
+.exp-tot-top td{background:var(--bg-accent-soft)}
+.exp-tot-sum td{padding-top:12px;font-weight:700;color:var(--text-strong);font-size:15px}
+.exp-tot-sum .exp-td-a{font-size:20px;font-weight:800}
+.exp-tot-in .exp-td-a{color:#067647}
+:root[data-theme="dark"] .exp-tot-in .exp-td-a{color:#75e0a7}
+.exp-tot-net td{font-weight:700;color:var(--text-strong)}
+.exp-tot-net .exp-td-a{font-size:16px}
+.exp-tot-h td{padding:16px 10px 6px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);border-bottom:1px solid var(--border)}
