@@ -795,7 +795,8 @@ function renderOthers(){
     ${o.sub?`<div class="nt-sub">${esc(o.sub)}</div>`:""}</div>`;};
   const head=(title,n,hint,tools)=>`<div class="nt-head"><span class="nt-h">${title}</span><span class="nt-n2">${n}</span>${hint?`<span class="nt-hint">${hint}</span>`:""}${tools||""}</div>`;
   const list=searching&&!all.length?`<div class="nt-empty">No ${NT_CAT?(NT_CAT===NT_PLAIN?"plain ":esc(NT_CAT)+" "):""}notes match <strong>${esc(NT_Q.trim())}</strong>.${NT_CAT&&found.length?` There are ${found.length} in All.`:""}</div>`:
-    `${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(NT_CAT?(NT_CAT===NT_PLAIN?"Plain notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
+    `${!searching&&typeof ntSummaryHtml==="function"?ntSummaryHtml(NT_CAT,all.map(x=>x.o)):""}
+    ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(NT_CAT?(NT_CAT===NT_PLAIN?"Plain notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
       ${updates.length?byMonth(updates):`<div class="nt-empty">No updates yet. Anything you post above lands here and can be deleted with one click.</div>`}</div>`:""}
     ${records.length?`<div class="nt-card">${head("Records",records.length,"amounts and breakdowns")}${records.map(record).join("")}</div>`:""}
     ${terms.length?`<details class="nt-card nt-terms"${searching?" open":""}><summary>${head("Shipping terms",terms.length,"Incoterms reference")}</summary><div class="nt-term-grid">${terms.map(term).join("")}</div></details>`:""}`;
