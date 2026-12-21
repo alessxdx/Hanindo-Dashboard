@@ -80,7 +80,7 @@ function ntSummaryItems(notes){
     if(o.value&&!/^[\s\-–—]*$/.test(o.value))money.unshift(String(o.value).trim());
     r.done.push({id:o._id,date:o.date||"",text:ntSumCut(head,170)});
     if(money.length||ntSumIsMoney(head))
-      r.money.push({id:o._id,date:o.date||"",text:ntSumCut(head,140),lines:money.slice(0,3).map(function(m){return ntSumCut(m,200);})});
+      r.money.push({id:o._id,date:o.date||"",text:ntSumCut(head,140),lines:money.slice(0,4).map(function(m){return ntSumCut(m,200);})});
   });
   return r;
 }
@@ -108,14 +108,45 @@ function ntSumMore(key,n){
 }
 function ntSumShown(key,items){return NT_SUM_ALL[key]?items:items.slice(0,NT_SUM_MAX);}
 function ntSumOpen(id){return "<a href='#' onclick='return ntSumJump(event,\""+trkEsc(id)+"\")'";}
-/* Money: one small block per note, headline then its amounts as a list */
+/* Money as a table: Date / Item / Amount. Each note is a bold row with its
+   headline, its money lines sit under it as rows of their own. */
+var NT_SUM_CUR="(?:RMB|CNY|USD|SGD|IDR|HKD|EUR|Rp\\.?|yuan|[$¥€£])";
+var NT_SUM_AMOUNT_RE=new RegExp(
+  "(?:"+NT_SUM_CUR+"\\s?\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?(?:\\s?(?:million|mil|k|万))?"+
+  "|\\b\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?(?:\\s?(?:million|mil|k|万))?\\s?"+NT_SUM_CUR+"(?![a-z])"+
+  "|\\b\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?\\b)"+
+  "(?:\\s?/\\s?(?:year|yr|month|mo|unit|pc|pcs))?","i");
+/* "Running cost about RMB 40,000/year (cloud server)" ->
+   {item:"Running cost · cloud server", amount:"RMB 40,000/year"} */
+function ntSumSplit(line){
+  var t=String(line||""),m=NT_SUM_AMOUNT_RE.exec(t);
+  if(!m)return {item:t,amount:""};
+  var amt=m[0].trim(),before=t.slice(0,m.index),after=t.slice(m.index+m[0].length);
+  /* "1 million yuan = $195,000": the second amount goes in brackets */
+  var eq=/^\s*=\s*/.exec(after),m2=eq&&NT_SUM_AMOUNT_RE.exec(after.slice(eq[0].length));
+  if(m2&&m2.index===0){amt+=" ("+m2[0].trim()+")";after=after.slice(eq[0].length+m2[0].length);}
+  /* the sentence carries on after the amount ("has RMB 450,000 in funds"):
+     keep the whole line as the item */
+  if(before.trim().length>=6&&/^\s+[a-z]/.test(after))return {item:t.replace(/[\s.,;:]+$/,""),amount:amt};
+  before=before.replace(/(?:\s*(?:[=:,(]|\b(?:is|are|was|of|about|around|at|approx\.?|approximately|estimated at|=))\s*)+$/i,"").trim();
+  after=after.replace(/^[\s.,;:)]+/,"").replace(/[\s.,;:(]+$/,"").replace(/^\((.*)\)$/,"$1").trim();
+  if(before.length<6)after=after.replace(/^(?:on|for|to|as)\s+/i,"");
+  var item=before.length>=6?before+(after?" · "+after:""):(after?after.charAt(0).toUpperCase()+after.slice(1):before);
+  return {item:item||t,amount:amt};
+}
 function ntSumMoneyHtml(items){
-  return ntSumShown("money",items).map(function(l){
-    return ntSumOpen(l.id)+" class='nt-sum-m'>"+
-      "<div class='nt-sum-mh'><span class='nt-sum-chip'>"+ntSumDate(l.date)+"</span><span class='nt-sum-mt'>"+ntSumAmt(ntSumShortHead(l.text,l.lines.length))+"</span></div>"+
-      (l.lines.length?"<ul class='nt-sum-ul'>"+l.lines.map(function(m){return "<li>"+ntSumAmt(ntSumCut(m,150))+"</li>";}).join("")+"</ul>":"")+
-    "</a>";
-  }).join("")+ntSumMore("money",items.length);
+  var rows=ntSumShown("money",items).map(function(l){
+    var go=" onclick='ntSumJump(event,\""+trkEsc(l.id)+"\")'";
+    var lines=l.lines.map(ntSumSplit);
+    var head="<tr class='nt-sum-tr-h'"+go+"><td class='nt-sum-td-d'>"+ntSumDate(l.date)+"</td>"+
+      "<td colspan='"+(lines.length?2:1)+"'>"+trkEsc(ntSumShortHead(l.text,lines.length))+"</td>"+(lines.length?"":"<td class='nt-sum-td-a nt-sum-none'>—</td>")+"</tr>";
+    return head+lines.map(function(x){
+      return "<tr"+go+"><td></td><td class='nt-sum-td-i'>"+trkEsc(ntSumCut(x.item,110))+"</td>"+
+        "<td class='nt-sum-td-a'>"+(x.amount?trkEsc(x.amount):"<span class='nt-sum-none'>—</span>")+"</td></tr>";
+    }).join("");
+  }).join("");
+  return "<table class='nt-sum-tbl'><thead><tr><th>Date</th><th>Item</th><th class='nt-sum-td-a'>Amount</th></tr></thead><tbody>"+rows+"</tbody></table>"+
+    ntSumMore("money",items.length);
 }
 /* What we've done: a small timeline of headlines */
 function ntSumDoneHtml(items){
