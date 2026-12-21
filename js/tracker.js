@@ -1301,7 +1301,7 @@ function trkRenderDetail(){
           (c.position?" <span class='trk-contact-pos'>&middot; "+trkEsc(c.position)+"</span>":"")+
           (c.info?" <span class='trk-value-usd'>"+trkEsc(c.info)+"</span>":"")+"</div>";}).join(""))+
       "</div>"+
-      (p.notes?"<div class='trk-notes'><div class='trk-notes-label'>Project description</div>"+trkLines(p.notes)+"</div>":"")+
+      (p.notes?"<div class='trk-notes'><div class='trk-notes-label'>Project Description</div>"+trkLines(p.notes)+"</div>":"")+
     "</div>";
 
   var tl=entries.map(function(e){
@@ -1930,7 +1930,7 @@ function trkOpenProjectModal(){
   var m=document.getElementById("modal-trk-project");
   trkClearRequired();
   m.removeAttribute("data-edit-id");
-  document.getElementById("trk-project-modal-title").textContent="Add project";
+  document.getElementById("trk-project-modal-title").textContent="Add Project";
   document.getElementById("btn-delete-trk-project").style.display="none";
   m.querySelectorAll("input,textarea").forEach(function(el){el.value="";});
   trkInitProjectSuggests();
@@ -1991,7 +1991,7 @@ function trkEditProject(){
   if(!p)return;
   var m=document.getElementById("modal-trk-project");
   m.setAttribute("data-edit-id",p._id);
-  document.getElementById("trk-project-modal-title").textContent="Edit project";
+  document.getElementById("trk-project-modal-title").textContent="Edit Project";
   document.getElementById("btn-delete-trk-project").style.display="inline-flex";
   document.getElementById("tp-name").value=p.name;
   trkInitProjectSuggests();
@@ -2221,7 +2221,7 @@ async function trkUploadFile(file){
 function trkOpenEntryModal(){
   var m=document.getElementById("modal-trk-entry");
   m.removeAttribute("data-edit-id");
-  document.getElementById("trk-entry-modal-title").textContent="Add timeline entry";
+  document.getElementById("trk-entry-modal-title").textContent="Add Timeline Entry";
   document.getElementById("btn-delete-trk-entry").style.display="none";
   document.getElementById("te-date").value=new Date().toISOString().slice(0,10);
   document.getElementById("te-type").value="Note";
@@ -2302,7 +2302,7 @@ function trkEditEntry(ev,id){
   if(!e)return;
   var m=document.getElementById("modal-trk-entry");
   m.setAttribute("data-edit-id",id);
-  document.getElementById("trk-entry-modal-title").textContent="Edit timeline entry";
+  document.getElementById("trk-entry-modal-title").textContent="Edit Timeline Entry";
   document.getElementById("btn-delete-trk-entry").style.display="inline-flex";
   document.getElementById("te-date").value=e.date?String(e.date).slice(0,10):"";
   document.getElementById("te-type").value=e.type;

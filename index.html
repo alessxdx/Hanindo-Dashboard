@@ -23,7 +23,7 @@
    while after an edit). Anywhere else it is APP_VERSION, so files cache
    normally and change only when a deploy bumps the constant.
    BUMP APP_VERSION WHEN DEPLOYING, or returning visitors keep the old JS. */
-var APP_VERSION = "2026-12-21.16";
+var APP_VERSION = "2026-12-21.18";
 var ASSET_V=(location.hostname==="localhost"||location.hostname==="127.0.0.1"||location.protocol==="file:")
   ?Date.now():APP_VERSION;
 document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
@@ -127,7 +127,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
         <span class="nav-icon">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.2a1.8 1.8 0 0 0-1.3 3.1A1.7 1.7 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="12" cy="7" r="1.2" fill="currentColor"/><circle cx="16.5" cy="10.5" r="1.2" fill="currentColor"/></svg>
         </span>
-        <span class="nav-label sidebar-foot-label">App colour</span>
+        <span class="nav-label sidebar-foot-label">App Colour</span>
       </button>
     </div>
   </aside>
@@ -167,7 +167,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-tx">
   <div class="modal">
-    <div class="modal-title">Add transaction entry</div>
+    <div class="modal-title">Add Transaction Entry</div>
     <div class="form-grid">
       <div class="form-group"><label>Customer *</label><input id="f-customer" placeholder="e.g. Singapore Airlines" list="customer-list"><datalist id="customer-list"></datalist></div>
       <div class="form-group"><label>Country *</label><input id="f-country" placeholder="e.g. Singapore" list="country-list"><datalist id="country-list"></datalist></div>
@@ -194,7 +194,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-buying">
   <div class="modal">
-    <div class="modal-title" id="buying-modal-title">Add item cost</div>
+    <div class="modal-title" id="buying-modal-title">Add Item Cost</div>
     <div class="form-grid">
       <div class="form-group form-full"><label>Item name *</label><input id="b-model" placeholder="e.g. TK180 Metal Cutter AEA"></div>
       <div class="form-group form-full"><label>Part number</label><input id="b-pn" placeholder="e.g. 911HL011200733" style="font-family:'DM Mono',monospace"></div>
@@ -212,7 +212,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-accent" onclick="if(event.target===this)closeModal('modal-accent')">
   <div class="modal accent-modal">
-    <div class="accent-head"><span class="modal-title" style="margin:0">App colour</span><button class="accent-done" onclick="closeModal('modal-accent')">Done</button></div>
+    <div class="accent-head"><span class="modal-title" style="margin:0">App Colour</span><button class="accent-done" onclick="closeModal('modal-accent')">Done</button></div>
     <div class="accent-preview">
       <div class="accent-pv-top"><span class="accent-pv-title">Project Tracker</span><span class="accent-pv-chip">&#9200; Needs follow-up <b>3</b></span></div>
       <div class="accent-pv-row"><span class="accent-pv-bar"></span><div><div class="accent-pv-name">Amadeus &mdash; TK180 Plastic</div><div class="accent-pv-sub">Quoted &middot; Indonesia office</div></div><span class="accent-pv-link">Edit</span></div>
@@ -224,7 +224,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 
 <div class="modal-overlay" id="modal-others">
   <div class="modal modal-wide">
-    <div class="modal-title" id="others-modal-title">Add note / record</div>
+    <div class="modal-title" id="others-modal-title">Add Note / Record</div>
     <div class="form-grid">
       <div class="form-group"><label>Date</label><input id="o-date" placeholder="e.g. 18 Nov 2025"></div>
       <div class="form-group"><label>Value / amount</label><input id="o-value" placeholder="Optional, e.g. $12,000 USD"></div>
@@ -243,7 +243,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-expense">
   <div class="modal">
-    <div class="modal-title" id="exp-modal-title">Add expense</div>
+    <div class="modal-title" id="exp-modal-title">Add Expense</div>
     <div class="form-grid">
       <div class="form-group"><label>Department *</label><input id="exp-dept" list="exp-dept-list" placeholder="e.g. Fire fighting office"><datalist id="exp-dept-list"></datalist></div>
       <div class="form-group"><label>Type</label><select id="exp-kind"><option value="spent">Money spent</option><option value="received">Money received</option></select></div>
@@ -270,7 +270,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 
 <div class="modal-overlay" id="modal-spares">
   <div class="modal">
-    <div class="modal-title" id="spare-modal-title">Add customer price</div>
+    <div class="modal-title" id="spare-modal-title">Add Customer Price</div>
     <div class="form-grid">
       <div class="form-group form-full"><label>Item name *</label><input id="sp-name" placeholder="e.g. Roll Holder Kit for TK180 Metal"></div>
       <div class="form-group form-full"><label>Part number</label><input id="sp-pn" placeholder="e.g. 974HL010000009" style="font-family:'DM Mono',monospace"></div>
@@ -289,7 +289,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-models">
   <div class="modal">
-    <div class="modal-title">Manage model list</div>
+    <div class="modal-title">Manage Model List</div>
     <p style="font-size:12px;color:#888;margin-bottom:12px">One model per line. Add or remove as needed.</p>
     <div class="form-group form-full">
       <textarea id="model-list-editor" style="font-family:BulletBig,Montserrat,sans-serif;font-size:13px;min-height:320px;line-height:1.8;padding:10px 12px;border:1px solid #e0e0e0;border-radius:8px;width:100%;resize:vertical"></textarea>
@@ -302,7 +302,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-project">
   <div class="modal modal-wide">
-    <div class="modal-title" id="project-modal-title">Add quotation / project</div>
+    <div class="modal-title" id="project-modal-title">Add Quotation / Project</div>
     <div class="form-grid">
       <div class="form-group"><label>Customer *</label><input id="p-customer" placeholder="e.g. Aboitiz" list="customer-list"></div>
       <div class="form-group"><label>Country *</label><input id="p-country" placeholder="e.g. Philippines" list="country-list"></div>
@@ -341,7 +341,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-trk-project">
   <div class="modal modal-wide">
-    <div class="modal-title" id="trk-project-modal-title">Add project / enquiry</div>
+    <div class="modal-title" id="trk-project-modal-title">Add Project / Enquiry</div>
     <div class="form-grid">
       <div class="form-group form-full"><label>Type</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -394,7 +394,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-po">
   <div class="modal modal-wide">
-    <div class="modal-title" id="po-modal-title">Add purchase order</div>
+    <div class="modal-title" id="po-modal-title">Add Purchase Order</div>
     <div class="form-grid">
       <div class="form-group form-full" id="po-drop"><label>PO document(s)</label>
         <input id="po-files" type="file" multiple accept=".pdf,.xls,.xlsx,.png,.jpg,.jpeg" onchange="poAddFiles()" class="att-file-input">
@@ -458,7 +458,7 @@ document.write('<link rel="stylesheet" href="styles.css?v='+ASSET_V+'">');
 </div>
 <div class="modal-overlay" id="modal-trk-entry">
   <div class="modal modal-wide">
-    <div class="modal-title" id="trk-entry-modal-title">Add timeline entry</div>
+    <div class="modal-title" id="trk-entry-modal-title">Add Timeline Entry</div>
     <div class="form-grid">
       <div class="form-group form-full te-po" id="te-po" style="display:none"></div>
       <div class="form-group"><label>Date *</label><input autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" id="te-date" type="date"></div>

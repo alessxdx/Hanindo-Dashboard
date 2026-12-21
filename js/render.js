@@ -797,10 +797,10 @@ function renderOthers(){
   const head=(title,n,hint,tools)=>`<div class="nt-head"><span class="nt-h">${title}</span><span class="nt-n2">${n}</span>${hint?`<span class="nt-hint">${hint}</span>`:""}${tools||""}</div>`;
   const list=searching&&!all.length?`<div class="nt-empty">No ${NT_CAT?(NT_CAT===NT_PLAIN?"plain ":esc(NT_CAT)+" "):""}notes match <strong>${esc(NT_Q.trim())}</strong>.${NT_CAT&&found.length?` There are ${found.length} in All.`:""}</div>`:
     `${!searching&&typeof ntSummaryHtml==="function"?ntSummaryHtml(NT_CAT,all.map(x=>x.o)):""}
-    ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(NT_CAT?(NT_CAT===NT_PLAIN?"Plain notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
+    ${updates.length||(!searching&&!(NT_CAT&&records.length))?`<div class="nt-card">${head(NT_CAT?(NT_CAT===NT_PLAIN?"Plain Notes":esc(NT_CAT)):"Updates",updates.length,"newest first",ntCatTools())}
       ${updates.length?byMonth(updates):`<div class="nt-empty">No updates yet. Anything you post above lands here and can be deleted with one click.</div>`}</div>`:""}
     ${records.length?`<div class="nt-card">${head("Records",records.length,"amounts and breakdowns")}${records.map(record).join("")}</div>`:""}
-    ${terms.length?`<details class="nt-card nt-terms"${searching?" open":""}><summary>${head("Shipping terms",terms.length,"Incoterms reference")}</summary><div class="nt-term-grid">${terms.map(term).join("")}</div></details>`:""}`;
+    ${terms.length?`<details class="nt-card nt-terms"${searching?" open":""}><summary>${head("Shipping Terms",terms.length,"Incoterms reference")}</summary><div class="nt-term-grid">${terms.map(term).join("")}</div></details>`:""}`;
   /* already on the page (search, delete, undo, edit, a background refresh):
      only the list is swapped, so a half-written update and the cursor stay
      where they are (the writing box hides while searching) */
@@ -1025,7 +1025,7 @@ MODELS_SEED=["TK180 Plastic","TK180 Plastic AEA","TK180 Metal Cutter","TK180 Met
 function editSpare(i){
   var s=SPARES[i];
   document.getElementById("modal-spares").setAttribute("data-edit-idx",i);
-  document.getElementById("spare-modal-title").textContent="Edit customer price";
+  document.getElementById("spare-modal-title").textContent="Edit Customer Price";
   document.getElementById("sp-name").value=s.name||"";
   document.getElementById("sp-pn").value=s.pn||"";
   document.getElementById("sp-price").value=s.price||"";
@@ -1087,7 +1087,7 @@ async function deleteSpareFromModal(){
 
 function closeSpareModal(){
   document.getElementById("modal-spares").removeAttribute("data-edit-idx");
-  document.getElementById("spare-modal-title").textContent="Add customer price";
+  document.getElementById("spare-modal-title").textContent="Add Customer Price";
   var delBtn=document.getElementById("btn-delete-spare");if(delBtn)delBtn.style.display="none";
   var saveBtn=document.getElementById("btn-save-spare");
   if(saveBtn){saveBtn.textContent="Save entry";saveBtn.onclick=function(){saveSpare();};}

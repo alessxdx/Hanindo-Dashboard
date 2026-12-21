@@ -767,7 +767,7 @@ function poOpenModal(){
   m.removeAttribute("data-edit-id");
   PO_EDIT_SEC=PO_SECTION;
   poModalMode(poIsFire());
-  document.getElementById("po-modal-title").textContent=poIsFire()?"Add fire fighting expenses":"Add purchase order";
+  document.getElementById("po-modal-title").textContent=poIsFire()?"Add Fire Fighting Expenses":"Add Purchase Order";
   document.getElementById("btn-delete-po").style.display="none";
   m.querySelectorAll("input,textarea").forEach(function(el){el.value="";});
   document.getElementById("po-office").value=PO_SECTION===PO_AUTO?"Indonesia":"";
@@ -784,7 +784,7 @@ function poEdit(id){
   m.setAttribute("data-edit-id",id);
   PO_EDIT_SEC=p.section||"";
   poModalMode(p.section===PO_FIRE);
-  document.getElementById("po-modal-title").textContent=p.section===PO_FIRE?"Edit fire fighting expenses":"Edit purchase order";
+  document.getElementById("po-modal-title").textContent=p.section===PO_FIRE?"Edit Fire Fighting Expenses":"Edit Purchase Order";
   document.getElementById("btn-delete-po").style.display="inline-flex";
   document.getElementById("po-number").value=p.poNumber;
   document.getElementById("po-office").value=p.office||"";

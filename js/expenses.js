@@ -40,12 +40,17 @@ function ntSetView(v){NT_VIEW=v;renderContent();}
 var POSIVA_CAT_RE=/^posiva\b/i;
 var NT_POSIVA=false; /* true while the page is the Posiva section */
 /* Reference > Notes: everything but Posiva */
-function notesGo(btn){
+var POSIVA_GOING=false; /* posivaGo is opening the page: navTo must not undo it */
+function posivaLeave(){
+  if(POSIVA_GOING||!NT_POSIVA)return;
   NT_POSIVA=false;NT_Q="";
   if(POSIVA_CAT_RE.test(NT_CAT||""))NT_CAT="";
   if(POSIVA_CAT_RE.test(NT_POST_CAT||""))NT_POST_CAT="";
   if(POSIVA_CAT_RE.test(EXP_DEPT_SEL||""))EXP_DEPT_SEL="";
   if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
+}
+function notesGo(btn){
+  posivaLeave();NT_Q="";
   setTab(btn);
 }
 function posivaCat(){
@@ -61,7 +66,8 @@ function posivaGo(k){
   else{NT_VIEW="notes";NT_CAT=posivaCat();NT_POST_CAT=NT_CAT;} /* new posts land in POSIVA too */
   /* a fresh page, so the writing box and lists are drawn for this view */
   if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
-  navTo("others",null);
+  POSIVA_GOING=true;
+  try{navTo("others",null);}finally{POSIVA_GOING=false;}
   window.scrollTo(0,0);
   /* the updates' "Add to expenses" buttons check what is already recorded */
   if(k!=="exp"&&!EXP_LOADED)expLoad().then(function(){if(currentTab==="others"&&NT_VIEW==="notes")renderOthers();}).catch(function(){});
@@ -77,7 +83,7 @@ function posivaSyncNav(){
   var notes=document.querySelector(".nav-item[data-tab='others']");
   if(notes)notes.classList.toggle("active",typeof currentTab!=="undefined"&&currentTab==="others"&&!w);
   var t=document.getElementById("page-title");
-  if(t&&typeof currentTab!=="undefined"&&currentTab==="others")t.textContent=w?(w==="exp"?"Posiva expenses":"Posiva updates"):(TAB_TITLES.others||"Notes");
+  if(t&&typeof currentTab!=="undefined"&&currentTab==="others")t.textContent=w?(w==="exp"?"Posiva Expenses":"Posiva Updates"):(TAB_TITLES.others||"Notes");
 }
 /* ---------- search (one box for Notes and Expenses) ---------- */
 var NT_Q="";
@@ -222,7 +228,7 @@ function renderExpenses(bodyOnly){
   var cats=Object.keys(cat).sort(function(x,y){return cat[y]-cat[x];});
   if(cats.length>8){var rest=cats.slice(7).reduce(function(t,k){return t+cat[k];},0);cats=cats.slice(0,7);cat["Everything else"]=rest;cats.push("Everything else");}
   var maxC=cats.length?cat[cats[0]]:0;
-  var bars=cats.length?"<div class='exp-sec'>Where the money went</div><div class='exp-bars'>"+cats.map(function(k){
+  var bars=cats.length?"<div class='exp-sec'>Where the Money Went</div><div class='exp-bars'>"+cats.map(function(k){
     var v=cat[k],pct=T.spent?Math.round(v/T.spent*100):0;
     return "<div class='exp-bar-row'><div class='exp-bar-l' title='"+trkEsc(k)+"'>"+trkEsc(k)+"</div>"+
       "<div class='exp-bar-t'><div class='exp-bar-f' style='width:"+Math.max(1.5,v/maxC*100).toFixed(1)+"%;background:"+color+"'></div></div>"+
@@ -235,7 +241,7 @@ function renderExpenses(bodyOnly){
     var months=[],y=+mk[0].slice(0,4),m=+mk[0].slice(5,7),endY=+mk[mk.length-1].slice(0,4),endM=+mk[mk.length-1].slice(5,7);
     while(y<endY||(y===endY&&m<=endM)){months.push(y+"-"+("0"+m).slice(-2));m++;if(m>12){m=1;y++;}}
     var maxM=Math.max.apply(null,months.map(function(k){return mon[k]||0;}));
-    chart="<div class='exp-sec'>Spent per month</div><div class='exp-cols'>"+months.map(function(k,i){
+    chart="<div class='exp-sec'>Spent per Month</div><div class='exp-cols'>"+months.map(function(k,i){
       var v=mon[k]||0,mm=+k.slice(5,7);
       return "<div class='exp-col' title='"+EXP_MONTHS_LONG[mm-1]+" "+k.slice(0,4)+": "+v.toLocaleString()+" "+trkEsc(cur)+"'>"+
         "<div class='exp-col-v'>"+(v?expShort(v):"")+"</div>"+
@@ -303,14 +309,14 @@ function renderExpenses(bodyOnly){
   show(tabs+
     "<div class='exp-head'><span class='exp-dept' style='color:"+color+"'>"+trkEsc(dept)+"</span><span class='nt-n2'>"+all.length+(searching?" of "+total:"")+" entr"+((searching?total:all.length)===1?"y":"ies")+"</span></div>"+
     stats+(searching?"":src+"<div class='exp-charts'>"+(bars?"<div>"+bars+"</div>":"")+(chart?"<div>"+chart+"</div>":"")+"</div>")+
-    "<div class='exp-sec'>"+(searching?"Matching entries":"Entries")+"</div>"+list);
+    "<div class='exp-sec'>"+(searching?"Matching Entries":"Entries")+"</div>"+list);
 }
 
 /* ---------- add / edit ---------- */
 function expOpenModal(i){
   var m=document.getElementById("modal-expense"),e=i===undefined||i===null?null:EXPENSES[i];
   m.setAttribute("data-edit-idx",e?i:"");
-  document.getElementById("exp-modal-title").textContent=e?"Edit expense":"Add expense";
+  document.getElementById("exp-modal-title").textContent=e?"Edit Expense":"Add Expense";
   document.getElementById("btn-delete-expense").style.display=e?"":"none";
   var dl=document.getElementById("exp-dept-list");
   if(dl)dl.innerHTML=EXP_DEPTS.concat(EXPENSES.map(function(x){return x.department;})).filter(function(d,k,a){return d&&a.indexOf(d)===k;}).map(function(d){return "<option value='"+trkEsc(d)+"'>";}).join("");

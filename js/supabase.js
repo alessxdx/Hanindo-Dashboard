@@ -297,7 +297,7 @@ function editTx(i, e){
   var saveBtn=document.getElementById("btn-save-tx");
   if(delBtn)delBtn.style.display="inline-flex";
   if(saveBtn){saveBtn.textContent="Update entry";saveBtn.onclick=function(){sbUpdateTx(i);};}
-  document.getElementById("modal-tx").querySelector(".modal-title").textContent="Edit transaction entry";
+  document.getElementById("modal-tx").querySelector(".modal-title").textContent="Edit Transaction Entry";
   refreshFilterOptions();
   populateModelSelect();
   document.getElementById("f-customer").value=tx.customer;
@@ -324,7 +324,7 @@ function editTx(i, e){
 function editBuying(i){
   var b=BUYING[i];
   document.getElementById("modal-buying").setAttribute("data-edit-idx",i);
-  document.getElementById("buying-modal-title").textContent="Edit cost";
+  document.getElementById("buying-modal-title").textContent="Edit Cost";
   document.getElementById("b-model").value=b.model;
   document.getElementById("b-pn").value=b.pn||"";
   document.getElementById("b-price").value=b.price;
@@ -361,7 +361,7 @@ function closeBuyingModal(){
   var saveBtnB=document.getElementById("btn-save-buying");
   saveBtnB.textContent="Save entry";
   saveBtnB.onclick=sbSaveBuying;
-  document.getElementById("buying-modal-title").textContent="Add item cost";
+  document.getElementById("buying-modal-title").textContent="Add Item Cost";
   document.getElementById("modal-buying").querySelectorAll("input").forEach(function(el){el.value="";});
   closeModal("modal-buying");
 }
@@ -382,7 +382,7 @@ async function sbDeleteBuyingFromModal(){
 function editOther(i){
   var o=OTHERS[i];
   document.getElementById("modal-others").setAttribute("data-edit-idx",i);
-  document.getElementById("others-modal-title").textContent="Edit note / record";
+  document.getElementById("others-modal-title").textContent="Edit Note / Record";
   document.getElementById("o-date").value=o.date||"";
   document.getElementById("o-value").value=o.value||"";
   document.getElementById("o-desc").value=o.desc||"";
@@ -414,7 +414,7 @@ function editOther(i){
 
 function closeOtherModal(){
   document.getElementById("modal-others").removeAttribute("data-edit-idx");
-  document.getElementById("others-modal-title").textContent="Add note / record";
+  document.getElementById("others-modal-title").textContent="Add Note / Record";
   var delBtn=document.getElementById("btn-delete-other");if(delBtn)delBtn.style.display="none";
   var saveBtnO=document.getElementById("btn-save-other");
   if(saveBtnO){saveBtnO.textContent="Save entry";saveBtnO.onclick=sbSaveOther;}

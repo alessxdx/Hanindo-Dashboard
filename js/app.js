@@ -26,6 +26,11 @@ var TAB_TITLES = {
 function setTab(btn){ navTo(btn.dataset.tab, null); }
 
 function navTo(tab, sel){
+  /* the Posiva section has its own address (#posiva, #posiva/expenses),
+     so a refresh or a shared link stays there instead of opening Notes */
+  if(tab === "posiva" && typeof posivaGo === "function"){ posivaGo(sel === "expenses" ? "exp" : "notes"); return; }
+  /* Back/Forward or a typed #others while in Posiva: plain Notes again */
+  if(tab === "others" && ROUTE_APPLYING && typeof posivaLeave === "function") posivaLeave();
   /* "<id>/full" in the address = that item opened as a full page */
   var full = false;
   if(sel && /\/full$/.test(sel) && (tab === "tracker" || tab === "custbase" || tab === "po")){ full = true; sel = sel.slice(0, -5); }
@@ -298,6 +303,7 @@ function routeState(){
   if(currentTab === "tracker" && typeof TRK_SEL !== "undefined" && TRK_SEL) return { tab: "tracker", sel: TRK_SEL + (TRK_EXPAND && TRK_VIEW !== "cal" ? "/full" : "") };
   if(currentTab === "custbase" && typeof CB_SEL !== "undefined" && CB_SEL) return { tab: "custbase", sel: CB_SEL + (CB_FULL ? "/full" : "") };
   if(currentTab === "po" && typeof PO_SEL !== "undefined" && PO_SEL) return { tab: "po", sel: PO_SEL + (PO_FULL ? "/full" : "") };
+  if(currentTab === "others" && typeof NT_POSIVA !== "undefined" && NT_POSIVA) return { tab: "posiva", sel: NT_VIEW === "expenses" ? "expenses" : "" };
   return { tab: currentTab, sel: "" };
 }
 
@@ -317,6 +323,7 @@ function parseHash(){
   if(tab === "groups" && !sel) tab = "custbase";
   /* Buying Prices and Spare Parts were joined into Prices */
   if(tab === "buying" || tab === "spares") tab = "prices";
+  if(tab === "posiva") return { tab: tab, sel: sel === "expenses" ? "expenses" : "" };
   if(!TAB_TITLES[tab]){ tab = "today"; sel = ""; }
   return { tab: tab, sel: sel };
 }
