@@ -48,7 +48,7 @@ function posivaDept(){
 function posivaGo(k){
   NT_Q="";
   if(k==="exp"){NT_VIEW="expenses";EXP_DEPT_SEL=posivaDept();}
-  else{NT_VIEW="notes";NT_CAT=posivaCat();}
+  else{NT_VIEW="notes";NT_CAT=posivaCat();NT_POST_CAT=NT_CAT;} /* new posts land in POSIVA too */
   /* a fresh page, so the writing box and lists are drawn for this view */
   if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
   navTo("others",null);
