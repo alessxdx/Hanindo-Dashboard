@@ -1034,7 +1034,7 @@ function trkPanelHtml(p,act){
   var flag=trkFlag(p.country,16);
   var tl=entries.map(function(e){
     var atts=(e.attachments||[]).map(trkAttHtml).join("");
-    return "<div class='trk-pn-e'><div class='trk-pn-e-meta'><strong>"+trkFmtDate(e.date)+"</strong> <span class='trk-pn-type trk-t-"+trkTypeSlug(e.type)+"'>"+trkEsc(e.type)+"</span>"+trkAmtTag(e)+
+    return "<div class='trk-pn-e' id='trk-e-"+e._id+"'><div class='trk-pn-e-meta'><strong>"+trkFmtDate(e.date)+"</strong> <span class='trk-pn-type trk-t-"+trkTypeSlug(e.type)+"'>"+trkEsc(e.type)+"</span>"+trkAmtTag(e)+
         "<a href='#' class='trk-tl-edit' title='Edit' aria-label='Edit entry' onclick='trkEditEntry(event,\""+e._id+"\")'>"+EDIT_ICO+"</a></div>"+
       (e.title?"<div class='trk-pn-e-title'>"+trkEsc(e.title)+"</div>":"")+
       (e.details?"<div class='trk-pn-e-det'>"+trkLines(e.details)+"</div>":"")+
@@ -1049,6 +1049,7 @@ function trkPanelHtml(p,act){
     "<div class='trk-pn-st'>"+stLine+"</div>"+
     ((p.customer||p.country)?"<div class='trk-pn-cust'>"+(flag?flag+" ":"")+[trkEsc(p.customer),trkEsc(p.country)].filter(Boolean).join(" &middot; ")+"</div>":"")+
     "<div class='po-panel-acts'><button class='btn-save' onclick='trkOpenEntryModal()'>+ Add update</button><button class='edit-btn' onclick='trkEditProject()'>Edit project</button></div>"+trkLowBtn(p)+
+    (typeof trkSummaryHtml==="function"?trkSummaryHtml(p):"")+
     "<div class='po-panel-sec'>Details</div>"+
     info("Office",p.office?"<span class='trk-oftx trk-oftx-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office)+"</span>":"")+
     info("Solution",p.solution?"<span class='trk-pn-sol' style='color:"+trkSolutionColor(p.solution)+"'>"+trkEsc(p.solution)+"</span>":"")+
@@ -1306,7 +1307,7 @@ function trkRenderDetail(){
 
   var tl=entries.map(function(e){
     var atts=(e.attachments||[]).map(trkAttHtml).join("");
-    return "<div class='trk-tl-item trk-t-"+trkTypeSlug(e.type)+"'><div class='trk-tl-dot'></div><div class='trk-tl-body'>"+
+    return "<div class='trk-tl-item trk-t-"+trkTypeSlug(e.type)+"' id='trk-e-"+e._id+"'><div class='trk-tl-dot'></div><div class='trk-tl-body'>"+
       "<div class='trk-tl-meta'><strong>"+trkFmtDate(e.date)+"</strong> <span class='trk-pn-type trk-t-"+trkTypeSlug(e.type)+"'>"+trkEsc(e.type)+"</span>"+trkAmtTag(e)+
         "<a href='#' class='trk-tl-edit' title='Edit' aria-label='Edit entry' onclick='trkEditEntry(event,\""+e._id+"\")'>"+EDIT_ICO+"</a></div>"+
       (e.title?"<div class='trk-tl-title'>"+trkEsc(e.title)+"</div>":"")+
@@ -1316,6 +1317,7 @@ function trkRenderDetail(){
   }).join("");
 
   document.getElementById("content").innerHTML=header+
+    (typeof trkSummaryHtml==="function"?trkSummaryHtml(p):"")+
     "<div class='trk-tl-head'><span>Timeline</span>"+
       "<button class='btn-add' onclick='trkOpenEntryModal()'>"+
         "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' style='width:13px;height:13px'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg>"+

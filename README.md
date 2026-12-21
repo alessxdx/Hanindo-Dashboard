@@ -9,7 +9,7 @@ Live site: https://alessxdx.github.io/Hanindo-Dashboard/ (sign-in required)
 | Page | What it's for |
 | --- | --- |
 | Today | What needs attention today: follow-ups due, quiet projects, and the backup reminder |
-| Project Tracker | Sales pipeline per project (Enquiry → Quoted → Won/Lost), with a timeline of meetings, quotations and calls. Can read quotation/PO PDFs to fill in entries |
+| Project Tracker | Sales pipeline per project (Enquiry → Quoted → Won/Lost), with a timeline of meetings, quotations and calls. Can read quotation/PO PDFs to fill in entries. A Summary at the top of each project (js/trksum.js) lists the money updates and what has been done, built from the timeline so it is always current |
 | Customer Base | Customers and the printers/projects sold to each |
 | Purchase Orders | POs to CUSTOM and other suppliers per office (Indonesia, Shanghai, Singapore), plus the Fire Fighting and Automotive sections. POs are imported from PDF |
 | Pricing Calculator | Selling prices from buying prices, using editable markup rules |
