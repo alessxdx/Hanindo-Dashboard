@@ -4067,3 +4067,8 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .td-rowd .td-row{flex:1;min-width:0;width:auto;border-bottom:none}
 .td-rowd .nt-done{margin-right:6px}
 @media (max-width:700px){.nt-done{padding:8px 12px}}
+
+/* The project list keeps light lines (its rows are close together); the
+   timeline inside a project keeps the clear ones. */
+.trk-simple{--row-line:1px solid var(--divider)}
+.trk-simple th,.trk-simple .trk-band2 td,.trk-simple .trk-low-div td{border-bottom:1px solid var(--border-strong)}
