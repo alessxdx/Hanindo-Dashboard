@@ -82,7 +82,7 @@ then open http://localhost:5174. On `localhost` the cache-busting version is the
 
 ## Tests
 
-The PDF readers (`js/parse.js` for quotations, `js/poread.js` for POs, invoices and quotations on tracker updates) and pasted tables have tests that run with plain Node 18+ and no packages to install:
+The PDF readers (`js/parse.js` for quotations, `js/poread.js` for POs, invoices and quotations on tracker updates) and pasted tables have tests, and so do the database saves (`tests/saves.test.js`: paging past 1,000 rows, failed edits reported, PO lines swapped safely). They run with plain Node 18+ and no packages to install:
 
 ```
 npm test

@@ -23,11 +23,10 @@ function expToDb(e){return{department:e.department,entry_date:e.date||null,perio
   category:e.category||null,amount:e.amount,currency:e.currency||"IDR",kind:e.kind,paid_by:e.paidBy||null,note:e.note||null};}
 
 async function expLoad(){
-  var r=await fetch(SB_URL+"/rest/v1/expenses?select=*&order=entry_date.asc",{headers:sbH()});
-  if(r.status===404){EXP_MISSING=true;EXP_LOADED=true;return;}
-  if(!r.ok){EXP_ERROR=true;return;}
-  var rows=await r.json();
-  if(!Array.isArray(rows)){EXP_ERROR=true;return;}
+  var res=await sbFetchAll("expenses","entry_date.asc");
+  if(res.status===404){EXP_MISSING=true;EXP_LOADED=true;return;}
+  var rows=res.rows;
+  if(!rows){EXP_ERROR=true;return;}
   EXPENSES=rows.map(expFromDb);EXP_LOADED=true;EXP_ERROR=false;
 }
 
