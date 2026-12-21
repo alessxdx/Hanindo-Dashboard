@@ -141,6 +141,8 @@ body{
   transition:background .12s,color .12s;
 }
 .collapse-btn:hover{background:var(--bg-hover);color:var(--text-strong)}
+/* collapsed (desktop): the arrow points right, the way the sidebar will open */
+@media(min-width:901px){.sidebar.collapsed .collapse-btn svg{transform:rotate(180deg)}}
 
 .sidebar-nav{padding:10px 8px;flex:1;overflow-y:auto;overflow-x:hidden}
 .sidebar-section-label{
@@ -3162,10 +3164,10 @@ ul.od-notes li+li{border-top:1px solid var(--divider)}
 .trk-detail-simple .trk-low-sw small{display:none}
 .trk-detail-simple .trk-low-txt strong{font-size:13px;font-weight:600}
 .trk-detail-simple .trk-pn-sol{font-weight:600}
-.trk-tl-simple{padding-left:0;border-top:1px solid var(--divider)}
+.trk-tl-simple{padding-left:0;border-top:2px solid var(--border-strong)}
 .trk-tl-simple:before,.trk-tl-simple .trk-tl-dot{display:none}
 .trk-tl-simple .trk-tl-item{margin:0}
-.trk-tl-simple .trk-tl-body{background:none;border:none;border-bottom:1px solid var(--divider);border-radius:0;padding:14px 2px}
+.trk-tl-simple .trk-tl-body{background:none;border:none;border-bottom:2px solid var(--border-strong);border-radius:0;padding:18px 2px}
 .trk-tl-simple .trk-tl-meta{font-size:14px}
 .trk-tl-simple .trk-pn-type{font-size:13px}
 .trk-tl-simple .trk-tl-title{font-size:15px;font-weight:700;margin-top:4px}
