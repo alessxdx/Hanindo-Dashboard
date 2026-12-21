@@ -40,12 +40,17 @@ function ntSetView(v){NT_VIEW=v;renderContent();}
 var POSIVA_CAT_RE=/^posiva\b/i;
 var NT_POSIVA=false; /* true while the page is the Posiva section */
 /* Reference > Notes: everything but Posiva */
-function notesGo(btn){
+var POSIVA_GOING=false; /* posivaGo is opening the page: navTo must not undo it */
+function posivaLeave(){
+  if(POSIVA_GOING||!NT_POSIVA)return;
   NT_POSIVA=false;NT_Q="";
   if(POSIVA_CAT_RE.test(NT_CAT||""))NT_CAT="";
   if(POSIVA_CAT_RE.test(NT_POST_CAT||""))NT_POST_CAT="";
   if(POSIVA_CAT_RE.test(EXP_DEPT_SEL||""))EXP_DEPT_SEL="";
   if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
+}
+function notesGo(btn){
+  posivaLeave();NT_Q="";
   setTab(btn);
 }
 function posivaCat(){
@@ -61,7 +66,8 @@ function posivaGo(k){
   else{NT_VIEW="notes";NT_CAT=posivaCat();NT_POST_CAT=NT_CAT;} /* new posts land in POSIVA too */
   /* a fresh page, so the writing box and lists are drawn for this view */
   if(currentTab==="others"){var c=document.getElementById("content");if(c)c.innerHTML="";}
-  navTo("others",null);
+  POSIVA_GOING=true;
+  try{navTo("others",null);}finally{POSIVA_GOING=false;}
   window.scrollTo(0,0);
   /* the updates' "Add to expenses" buttons check what is already recorded */
   if(k!=="exp"&&!EXP_LOADED)expLoad().then(function(){if(currentTab==="others"&&NT_VIEW==="notes")renderOthers();}).catch(function(){});
