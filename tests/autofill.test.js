@@ -6,9 +6,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function load(tracker, sales) {
+function load(tracker, sales, defaults) {
   const sb = {
-    console, TRK_PROJECTS: tracker || [], TX: sales || [], PROJECTS: [],
+    console, TRK_PROJECTS: tracker || [], TRK_CUST_DEFAULTS: defaults || [], TX: sales || [], PROJECTS: [],
     TRK_OFFICES: ["China", "Indonesia", "Singapore"],
     trkComboValues: (f) => (tracker || []).map((p) => p[f]),
     document: { getElementById: () => null, addEventListener() {} },
@@ -66,4 +66,16 @@ test("a sales-only customer is Custom; a country follows its usual office", () =
   assert.deepEqual(load([], [{ customer: "Acme", country: "Thailand" }]).guess("Acme"), ["Thailand", "", "Custom"]);
   assert.deepEqual(load(ph).guess("Newco Philippines"), ["Philippines", "Singapore", "Custom"]);
   assert.deepEqual(load(ph.slice(1)).guess("Newco Philippines"), ["Philippines", "", ""]);
+});
+
+test("saved customer defaults win, and their blanks stay blank", () => {
+  const past = [P("Globex", "Indonesia", "Indonesia", "Others"), P("Initech", "Indonesia", "Indonesia", "Posiva")];
+  const sb = load(past, [], [
+    { customer: "Globex", country: null, office: null, solution: "Custom" },
+    { customer: "PT Initech", country: "Indonesia", office: "Indonesia", solution: null },
+  ]);
+  assert.deepEqual(sb.guess("globex", "+65 6123 4567"), ["", "", "Custom"]);
+  assert.deepEqual(sb.guess("PT. Initech"), ["Indonesia", "Indonesia", ""]);
+  /* another country picked by hand: that country's office */
+  assert.equal(sb.trkAfDefaults("Initech", "Singapore").office, "Singapore");
 });

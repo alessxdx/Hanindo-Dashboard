@@ -8,6 +8,8 @@
    - Office and solution: from past projects with that customer in that
      country, otherwise the country's usual ones (TRK_AF_COUNTRY, then
      what the tracker shows for that country).
+   A customer in the customer_defaults table uses that row instead, and
+   a blank there stays blank for the person to pick.
    Records that disagree fill nothing. A field the person has set
    themselves is never touched.
    ============================================================ */
@@ -64,8 +66,14 @@ function trkAfFromContact(info){
   var k=Object.keys(found);
   return k.length===1?k[0]:"";
 }
-function trkAfCountry(customer,info){
+/* the row agreed for this customer in customer_defaults, if there is one */
+function trkAfSaved(customer){
   var key=cbKey(customer);
+  return key?TRK_CUST_DEFAULTS.filter(function(r){return cbKey(r.customer)===key;})[0]:null;
+}
+function trkAfCountry(customer,info){
+  var key=cbKey(customer),saved=trkAfSaved(customer);
+  if(saved)return {value:saved.country||"",why:"from this customer's saved defaults"};
   if(key){
     var recs=TRK_PROJECTS.concat(TX,PROJECTS).filter(function(r){return cbKey(r.customer)===key;});
     var past=trkAfShared(recs.map(function(r){return r.country;}),1,1,trkAfCtyKey);
@@ -78,7 +86,11 @@ function trkAfCountry(customer,info){
   return {value:"",why:""};
 }
 function trkAfDefaults(customer,country){
-  var out={office:"",solution:""};
+  var out={office:"",solution:""},saved=trkAfSaved(customer);
+  /* the saved office belongs to the saved country; another country picked
+     by hand uses the normal rules for its office */
+  if(saved&&(!saved.country||!String(country||"").trim()||trkAfCtyKey(saved.country)===trkAfCtyKey(country)))
+    return {office:TRK_OFFICES.indexOf(saved.office)>-1?saved.office:"",solution:saved.solution||""};
   if(!String(country||"").trim())return out;
   var cty=trkAfCtyKey(country),key=cbKey(customer);
   var there=TRK_PROJECTS.filter(function(p){return p.status!=="Other"&&trkAfCtyKey(p.country)===cty;});
@@ -95,6 +107,7 @@ function trkAfDefaults(customer,country){
       trkAfShared(vals(there),0.8,3);
   });
   if(TRK_OFFICES.indexOf(out.office)<0)out.office="";
+  if(saved)out.solution=saved.solution||"";
   return out;
 }
 

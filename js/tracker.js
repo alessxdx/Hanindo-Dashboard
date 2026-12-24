@@ -9,6 +9,7 @@
    ============================================================ */
 
 var TRK_PROJECTS=[],TRK_ENTRIES=[];
+var TRK_CUST_DEFAULTS=[];    /* customer_defaults rows, for Add Project (js/autofill.js) */
 var TRK_LOADED=false,TRK_MISSING=false;
 var TRK_REVEAL=false;        /* opened from another page: scroll the list to TRK_SEL */
 var TRK_SEL=null;            /* project id shown in detail view */
@@ -509,11 +510,14 @@ async function trkInsert(table,row){
 /* ===== data load (lazy, on first tab open) ===== */
 async function trkLoad(force){
   if(TRK_LOADED&&!force)return true;
-  var res=await Promise.all([sbGet("tracker_projects"),sbGet("tracker_entries")]);
+  var res=await Promise.all([sbGet("tracker_projects"),sbGet("tracker_entries"),
+    /* optional: without it Add Project still guesses from past records */
+    sbGet("customer_defaults").catch(function(){return null;})]);
   if(!res[0]||!res[1]){TRK_MISSING=true;return false;}
   TRK_MISSING=false;
   TRK_PROJECTS=res[0].map(dbToTrkP);
   TRK_ENTRIES=res[1].map(dbToTrkE);
+  TRK_CUST_DEFAULTS=res[2]||[];
   TRK_LOADED=true;
   return true;
 }

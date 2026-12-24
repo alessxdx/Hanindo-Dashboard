@@ -45,6 +45,7 @@ All tables live in the `public` schema and have row level security on, with one 
 | Table | Used by | Created by |
 | --- | --- | --- |
 | `tracker_projects`, `tracker_entries` | Project Tracker | `supabase/setup.sql` section 1 |
+| `customer_defaults` | Add Project: the country, office and solution to fill in per customer (blank = leave blank) | section 9 |
 | `purchase_orders`, `po_lines` | Purchase Orders (also Fire Fighting expense sheets, via `section`) | section 2 |
 | `pricing_profiles` | Pricing Calculator markup rules (the app seeds three defaults when empty) | section 3 |
 | `expenses` | Notes → Expenses | section 4 |
@@ -66,7 +67,7 @@ Before running it on a **new** project:
 2. Turn **Allow new users to sign up** off (Authentication → Sign In / Providers). Otherwise anyone could make an account with the public key and get in.
 3. Create the hand-made tables (`others`, `projects`, `line_items`, `transactions`, `buying_prices`, `spares`, `models`) from a schema export of the live project, since the file can't create them yet.
 
-What the file does, in order: creates the tracker, purchase order, pricing and expenses tables (sections 1 to 4), adds the later columns to `others` (5), creates the private `documents` bucket (6), locks every table and the bucket to signed-in users (7), and tells the REST API to pick up new columns (8). An emergency undo that reopens the tables is commented out at the bottom.
+What the file does, in order: creates the tracker, purchase order, pricing and expenses tables (sections 1 to 4), adds the later columns to `others` (5), creates the private `documents` bucket (6), locks every table and the bucket to signed-in users (7), tells the REST API to pick up new columns (8), and creates `customer_defaults` (9). An emergency undo that reopens the tables is commented out at the bottom.
 
 **Changing the schema:** add a new numbered section at the end, written so it can run again (`create table if not exists`, `add column if not exists`, `drop policy if exists`), then run the whole file. Section 7 locks any new table automatically. Add a new table to `BK_TABLES` in `js/backup.js` too, so backups include it.
 

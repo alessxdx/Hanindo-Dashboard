@@ -195,6 +195,22 @@ create policy documents_delete on storage.objects for delete to authenticated us
 notify pgrst, 'reload schema';
 
 
+-- 9. Add Project defaults per customer ---------------------------------
+-- What Add Project fills in for a known customer; null = leave it blank.
+create table if not exists public.customer_defaults (
+  customer text primary key,
+  country text,
+  office text,                    -- China | Indonesia | Singapore
+  solution text,
+  created_at timestamptz not null default now()
+);
+alter table public.customer_defaults enable row level security;
+drop policy if exists signed_in_all on public.customer_defaults;
+create policy signed_in_all on public.customer_defaults
+  for all to authenticated using (true) with check (true);
+notify pgrst, 'reload schema';
+
+
 -- Check: every public table should list signed_in_all / {authenticated}.
 select tablename, policyname, roles from pg_policies where schemaname = 'public' order by tablename;
 
