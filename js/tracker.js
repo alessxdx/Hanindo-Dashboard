@@ -2238,28 +2238,34 @@ function trkOpenEntryModal(){
   m.classList.add("open");
 }
 /* The follow-up date lives on the project (shared, not per entry). The
-   entry form's box starts empty: left empty it keeps any upcoming
-   follow-up, a date replaces it, and Clear removes it. A note under the
-   box says what is set now. */
+   entry form's box starts with the upcoming follow-up, if there is one:
+   a new date replaces it, and emptying the box removes it (a note under
+   the box says so). */
 function trkPrefillFollowup(){
   var p=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
   var el=document.getElementById("te-followup");
-  el.value="";el.dataset.cleared="";
-  if(!el._fuWired){el._fuWired=1;el.addEventListener("input",function(){if(el.value)el.dataset.cleared="";trkFuHint();});}
+  el.value=trkUpcomingFollowup(p);el.dataset.cleared="";
+  if(!el._fuWired){el._fuWired=1;el.addEventListener("input",function(){
+    /* a half-typed date also reads as empty, but removes nothing */
+    el.dataset.cleared=!el.value&&!el.validity.badInput&&trkUpcomingFollowup(TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;}))?"1":"";
+    trkFuHint();
+  });}
   trkFollowupMin(el);
   trkFuHint();
+}
+/* the follow-up still ahead; one due or overdue is answered by this entry,
+   so the form starts without it */
+function trkUpcomingFollowup(p){
+  var f=p?trkActiveFollowup(p):"";
+  return f>trkToday()?f:"";
 }
 function trkFuHint(){
   var el=document.getElementById("te-followup");
   var p=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
-  var cur=p?trkActiveFollowup(p):"";
-  /* an overdue one is answered by this entry, so only mention upcoming ones */
-  var d=new Date(),today=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
-  if(cur&&cur<=today)cur="";
+  var cur=trkUpcomingFollowup(p);
   var g=el.closest(".form-group"),h=g.querySelector(".trk-fu-hint");
   if(!h){h=document.createElement("div");h.className="trk-fu-hint";g.appendChild(h);}
-  var t="";
-  if(cur&&!el.value)t=el.dataset.cleared==="1"?"The follow-up on "+trkFmtDate(cur)+" will be removed.":"Follow-up already set for "+trkFmtDate(cur)+" &mdash; leave empty to keep it.";
+  var t=cur&&el.dataset.cleared==="1"?"The follow-up on "+trkFmtDate(cur)+" will be removed when you save.":"";
   h.innerHTML=t;h.style.display=t?"":"none";
 }
 /* An entry on/after the date counts as the follow-up done, so the picker
@@ -2363,9 +2369,9 @@ async function trkSaveEntry(){
   /* The follow-up date lives on the project; save it when it changed. */
   var fuProj=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
   var fuEl=document.getElementById("te-followup"),fu=fuEl.value||"";
-  /* empty without pressing Clear = keep what the project has */
+  /* empty without having been cleared = keep what the project has */
   var fuKeep=!fu&&fuEl.dataset.cleared!=="1";
-  if(fuProj&&!fuKeep&&fu!==trkActiveFollowup(fuProj)){
+  if(fuProj&&!fuKeep&&fu!==(fuProj.nextFollowup||"")){
     try{
       var rf=await fetch(SB_URL+"/rest/v1/tracker_projects?id=eq."+fuProj._id,{method:"PATCH",headers:sbH(),body:JSON.stringify({next_followup:fu||null})});
       if(!rf.ok)throw new Error("HTTP "+rf.status);
