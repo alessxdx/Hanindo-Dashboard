@@ -1885,6 +1885,7 @@ function trkSetKind(k){
     :"e.g. Biman — 50× TK180 — boarding pass printers";
   if(other)trkSyncPaymentVis("Other"); /* payment row is Won-only */
   trkSyncProductsVis();
+  trkAutoFill();
 }
 /* Fire fighting projects have no printer models — hide Products of interest */
 function trkSyncProductsVis(){
@@ -1945,6 +1946,7 @@ function trkOpenProjectModal(){
   trkSyncPaymentVis("Enquiry");
   document.getElementById("btn-lost-trk-project").style.display="none";
   document.getElementById("tp-currency").value="USD";
+  trkAutoFillReset();
   trkFollowupMin(document.getElementById("tp-followup"));
   m.classList.add("open");
 }
