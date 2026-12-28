@@ -8,7 +8,7 @@
    more than BK_REMIND_DAYS old. PDFs/images stay in storage (not in
    the file); the file keeps their addresses.
    ============================================================ */
-var BK_TABLES=["tracker_projects","tracker_entries","projects","line_items","purchase_orders","po_lines",
+var BK_TABLES=["tracker_projects","tracker_entries","customer_defaults","projects","line_items","purchase_orders","po_lines",
   "buying_prices","spares","models","pricing_profiles","others","expenses","transactions"];
 var BK_REMIND_DAYS=7;
 var BK_KEY="hanindo_last_backup";
