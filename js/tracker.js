@@ -897,7 +897,7 @@ function trkRenderList(bodyOnly){
     var hl=q?function(t){return trkHighlight(t,q);}:trkEsc,hit=hits[p._id];
     var sub=[hl(p.customer),hl(p.country)].filter(Boolean).join(" &middot; ");
     var done=trkIsDone(p);
-    return "<tr class='trk-row"+(TRK_SEL===p._id?" sel":"")+(done?" trk-row-done":p.lowPriority?" trk-row-low":"")+"' onclick='trkOpen(\""+p._id+"\")'>"+
+    return "<tr class='trk-row"+(TRK_SEL===p._id?" sel":"")+(done?" trk-row-done":p.lowPriority?" trk-row-low":"")+"' data-id='"+p._id+"' onclick='trkOpen(\""+p._id+"\")'>"+
       "<td class='trk-c-proj'><div class='trk-r-wrap'>"+trkFlagLead(p.country)+"<div class='trk-r-txt'><div class='trk-r-name'>"+(q?hl(p.name):trkDisplayName(p))+"</div>"+
         (sub?"<div class='trk-r-sub'>"+sub+"</div>":"")+
         (hit&&hit.why?"<div class='trk-card-why'>&#128269; "+hit.why+"</div>":"")+"</div></div></td>"+
@@ -1265,14 +1265,32 @@ function trkCalendarHtml(list,act){
 function trkOpen(id){
   if(TRK_VIEW!=="cal"&&TRK_SEL===id)TRK_EXPAND=true;
   else{TRK_SEL=id;TRK_EXPAND=false;}
-  renderTracker();
+  trkRenderKeepRow(id);
 }
-function trkExpand(){TRK_EXPAND=true;renderTracker();}
+/* opening or closing the side panel narrows or widens the list, so names
+   wrap and rows change height; keep the project's row where it was on
+   screen (as cbOpen does in Customer Base). The full page has no list, so
+   the row's place is remembered for the way back */
+var TRK_ROW_AT=null; /* {id, top} of the row when its full page opened */
+function trkRowTop(id){
+  var r=id&&document.querySelector(".trk-row[data-id='"+id+"']");
+  return r?r.getBoundingClientRect().top:null;
+}
+function trkRenderKeepRow(id){
+  var t0=trkRowTop(id);
+  if(t0===null&&TRK_ROW_AT&&TRK_ROW_AT.id===id)t0=TRK_ROW_AT.top;
+  renderTracker();
+  var t1=trkRowTop(id);
+  TRK_ROW_AT=t1===null&&t0!==null?{id:id,top:t0}:null;
+  if(t0!==null&&t1!==null&&Math.abs(t1-t0)>1)window.scrollBy(0,t1-t0);
+}
+function trkExpand(){TRK_EXPAND=true;trkRenderKeepRow(TRK_SEL);}
 /* from an expanded project, back returns to the list with its panel open */
 function trkBack(){
+  var id=TRK_SEL;
   if(TRK_EXPAND&&TRK_VIEW!=="cal")TRK_EXPAND=false;
   else TRK_SEL=null;
-  renderTracker();
+  trkRenderKeepRow(id);
 }
 
 function trkRenderDetail(){
