@@ -1,5 +1,5 @@
-/* The "Printers bought" chart above the Orders list (js/po.js): units and
-   money as separate bars. Made-up orders. */
+/* The "Printers bought" chart above the Orders list (js/po.js): a ring of
+   each model's share, with the list beside it. Made-up orders. */
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -24,35 +24,33 @@ function summary(lines) {
   sb.PO_FYEAR = "2026";
   return { sb, html: () => sb.poSummaryHtml(sb.PO_LIST) };
 }
-const widths = (h) => [...h.matchAll(/<i( class='top')? style='width:([\d.]+)%'/g)].map((m) => [+m[2], !!m[1]]);
+/* the arcs: [share of the ring incl. its gap, color no.] */
+const arcs = (h) => [...h.matchAll(/stroke:var\(--po-c(\d)\)' stroke-dasharray='([\d.]+) ([\d.]+)' stroke-dashoffset='(-?[\d.]+)'/g)].map((m) => ({ c: +m[1], len: +m[2], at: Math.abs(m[4]) }));
 
-test("units and spend have their own bars, the biggest of each marked", () => {
-  const h = summary([["K80", 100, 10], ["VKP80III", 50, 40]]).html();
-  assert.deepEqual(widths(h), [[100, true], [50, false], [50, false], [100, true]]);
-  assert.match(h, /<b>K80<\/b> is the most bought \(67% of units\), but <b>VKP80III<\/b> costs the most in total \(67% of spend\)/);
+test("each model has an arc for its share of the units", () => {
+  const a = arcs(summary([["K80", 75, 10], ["VKP80III", 25, 40]]).html());
+  assert.deepEqual(a.map((x) => [x.c, Math.round(x.len), x.at]), [[1, 75, 0], [2, 25, 75]]);
 });
 
-test("one model leading both is said once", () => {
-  assert.match(summary([["K80", 100, 10], ["TK180", 50, 10]]).html(), /<b>K80<\/b> leads both: 67% of units and 67% of spend/);
+test("a single model is a full ring", () => {
+  assert.equal(arcs(summary([["K80", 75, 10]]).html())[0].len, 100);
 });
 
-test("without prices there is no spend bar and no spend claim", () => {
-  const h = summary([["K80", 100, null], ["TK180", 50, null]]).html();
-  assert.equal(widths(h).length, 2);
-  assert.doesNotMatch(h, /of spend/);
-});
-
-test("other currencies are compared in USD and say so", () => {
-  const h = summary([["K80", 10, 10, "USD"], ["TK180", 5, 20, "EUR"]]).html();
-  assert.deepEqual(widths(h).map((w) => w[0]), [100, 100, 50, 50]);
-  assert.match(h, /compare in USD/);
-});
-
-test("models past the first six are added up in one row", () => {
+test("models past the first six are one grey arc and one row", () => {
   const names = ["K80", "VKP80III", "TG2460H", "KPM180H", "TG2480H", "TK180", "VKP60", "TL60III"];
   const { sb, html } = summary(names.map((n, i) => [n, 80 - i * 10, 1]));
-  assert.match(html(), /2 other models[\s\S]*?po-sum-u'>30</);
+  assert.deepEqual(arcs(html()).map((x) => x.c), [1, 2, 3, 4, 5, 6, 0]);
+  assert.match(html(), /2 others[\s\S]*?po-sum-u'>30 units</);
   sb.PO_SUM_ALL = true;
   assert.match(html(), /TL60III[\s\S]*Show fewer/);
-  assert.doesNotMatch(html(), /other models/);
+  assert.doesNotMatch(html(), /2 others/);
+});
+
+test("a model keeps its color when the list is filtered", () => {
+  const { sb } = summary([["K80", 100, 1], ["VKP80III", 50, 1], ["TK180", 20, 1]]);
+  assert.deepEqual(arcs(sb.poSummaryHtml(sb.PO_LIST.slice(1))).map((x) => x.c), [2, 3]);
+});
+
+test("a model without prices shows a dash, not zero", () => {
+  assert.match(summary([["K80", 100, null]]).html(), /po-sum-s po-cur-stack'>&mdash;</);
 });

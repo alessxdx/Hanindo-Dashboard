@@ -1318,8 +1318,8 @@ function poBySupplier(lines){
 /* ===== Summary above the Orders list: units and spend per model =====
    Follows the year, office and search. CUSTOM counts printers only (911/915
    P/Ns); Automotive counts every item. A row shows that model's orders.
-   Units and money each have their own bars, so a model that is bought less
-   but costs more stands out; the biggest of each is the darkest bar. */
+   A ring shows each model's share of the units; the list beside it is its
+   legend, with units and money. */
 var PO_SUM_ALL=false,PO_SUM_OPEN=true;
 try{PO_SUM_OPEN=localStorage.getItem("cpd_po_sum")!=="0";}catch(e){}
 var PO_SUM_SHOW=6;
@@ -1349,6 +1349,20 @@ function poSumFamilies(gs,auto){
     var f=fam[k];f.vars.sort(function(a,b){return b.units-a.units||poAz(a.name,b.name);});return f;
   }).sort(function(a,b){return b.units-a.units||b.spend-a.spend||poAz(a.key,b.key);});
 }
+/* A model keeps its color when the year or office changes: the most bought
+   models of the section own the colors, any other model shown takes a free one. */
+var PO_SUM_COLORS=8;
+function poSumColors(shown,auto){
+  var own=poSumFamilies(poModelGroups(PO_LIST.filter(poInSec)).filter(function(g){return auto||g.printer;}),auto)
+    .slice(0,PO_SUM_COLORS).map(function(f){return f.key;});
+  var out={},used={};
+  shown.forEach(function(f){var i=own.indexOf(f.key);if(i>-1){out[f.key]=i+1;used[i+1]=1;}});
+  shown.forEach(function(f){
+    if(out[f.key])return;
+    for(var c=1;c<=PO_SUM_COLORS;c++)if(!used[c]){out[f.key]=c;used[c]=1;return;}
+  });
+  return out;
+}
 function poSummaryHtml(list){
   if(!list.length)return "";
   var auto=PO_SECTION===PO_AUTO;
@@ -1360,67 +1374,55 @@ function poSummaryHtml(list){
   var title=(auto?"Items":"Printers")+" bought "+(PO_FYEAR?"in "+PO_FYEAR:"in all years")+(PO_FOFFICE?" &middot; "+trkEsc(PO_FOFFICE):"");
   var head="<button class='po-sum-head' aria-expanded='"+PO_SUM_OPEN+"' onclick='poSumToggle()'>"+
     "<span class='po-sum-title'>"+title+"</span>"+
-    "<span class='po-sum-figs'><span><b>"+u.toLocaleString()+"</b> units</span></span>"+
+    "<span class='po-sum-figs'><span><b>"+u.toLocaleString()+"</b> units</span>"+(Object.keys(s).length?"<span class='po-sum-tot'>"+poCurHtml(s)+"</span>":"")+"</span>"+
     "<span class='po-sum-chev' aria-hidden='true'>"+(PO_SUM_OPEN?"Hide":"Show")+"</span></button>";
   if(!PO_SUM_OPEN)return "<div class='po-sum closed'>"+head+"</div>";
-  var shown=PO_SUM_ALL?fams:fams.slice(0,PO_SUM_SHOW);
-  var q=PO_SEARCH.trim().toLowerCase();
-  var maxU=0,maxS=0,sp=0,other=false;
-  fams.forEach(function(f){maxU=Math.max(maxU,f.units);maxS=Math.max(maxS,f.spend);sp+=f.spend;});
-  Object.keys(s).forEach(function(c){if(c!=="USD")other=true;});
+  var top=fams.slice(0,PO_SUM_SHOW),rest=fams.slice(PO_SUM_SHOW),color=poSumColors(top,auto);
+  var q=PO_SEARCH.trim().toLowerCase(),noun=auto?"item":"model";
+  var restU=rest.reduce(function(t,f){return t+f.units;},0);
   var money=function(x){return x.priced?poCurHtml(x.cur):"&mdash;";};
-  var pct=function(n,all){var x=n/all*100;return x>0&&x<1?"<1%":Math.round(x)+"%";};
-  var bar=function(n,max){
-    return "<span class='po-sum-bar'>"+(n>0&&max>0?"<i"+(n===max?" class='top'":"")+" style='width:"+Math.max(1,n/max*100).toFixed(1)+"%'></i>":"")+"</span>";
+  var pct=function(n){var x=u>0?n/u*100:0;return x>0&&x<1?"&lt;1%":Math.round(x)+"%";};
+  var col=function(f){return "var(--po-c"+(color[f.key]||0)+")";};
+  var nums=function(x){
+    return "<span class='po-sum-p'>"+pct(x.units)+"</span><span class='po-sum-u'>"+x.units.toLocaleString()+" units</span><span class='po-sum-s po-cur-stack'>"+money(x)+"</span>";
   };
-  /* the two measures of a row: bar, then its number */
-  var cells=function(x){
-    return "<span class='po-sum-m'>"+bar(x.units,maxU)+"<span class='po-sum-u'>"+x.units.toLocaleString()+"</span></span>"+
-      "<span class='po-sum-m'>"+bar(x.spend,maxS)+"<span class='po-sum-s po-cur-stack'>"+money(x)+"</span></span>";
-  };
-  var share=function(x){return (u>0?pct(x.units,u)+" of units":"")+(sp>0&&x.spend>0?", "+pct(x.spend,sp)+" of spend":"");};
+  var nameOf=function(f){var one=f.vars[0];return auto?(f.vars.length===1&&one.pns[0]||one.name):f.key;};
+  /* the ring: one arc per listed model, the rest in grey */
+  var at=0,arcs=top.map(function(f){return {n:f.units,c:col(f),t:trkEsc(nameOf(f))};});
+  if(restU>0)arcs.push({n:restU,c:"var(--po-c0)",t:rest.length+" other "+noun+(rest.length>1?"s":"")});
+  var ring="<div class='po-ring'><svg viewBox='0 0 320 320' aria-hidden='true'>"+(u>0?arcs.filter(function(a){return a.n>0;}).map(function(a,i,all){
+      var w=a.n/u*100,gap=all.length>1?Math.min(.35,w/2):0;
+      var h="<circle cx='160' cy='160' r='124' pathLength='100' style='stroke:"+a.c+"' stroke-dasharray='"+(w-gap).toFixed(3)+" "+(100-w+gap).toFixed(3)+"' stroke-dashoffset='"+(-at).toFixed(3)+"'><title>"+a.t+": "+pct(a.n)+", "+a.n.toLocaleString()+" units</title></circle>";
+      at+=w;return h;
+    }).join(""):"")+"</svg><div class='po-ring-mid'><b>"+u.toLocaleString()+"</b><span>"+(auto?"items":"printers")+"</span></div></div>";
   /* a variant (inside an opened model): name and P/N; a click shows its orders */
   var vrow=function(g){
     var pn=g.pns[0]||"",on=q&&pn&&q===pn.toLowerCase();
-    return "<button class='po-sum-row po-sum-var"+(on?" on":"")+"' title='"+share(g)+". Show the orders with "+trkEsc(pn||g.name)+"' onclick='poSumPick(\""+trkEsc(pn)+"\")'>"+
-      "<span class='po-sum-name'>"+trkEsc(g.name)+(pn?" <span class='po-sum-pn'>"+trkEsc(g.pns.join(", "))+"</span>":"")+"</span>"+
-      cells(g)+"</button>";
+    return "<button class='po-sum-row po-sum-var"+(on?" on":"")+"' title='Show the orders with "+trkEsc(pn||g.name)+"' onclick='poSumPick(\""+trkEsc(pn)+"\")'>"+
+      "<span class='po-sum-name'>"+trkEsc(g.name)+(pn?" <span class='po-sum-pn'>"+trkEsc(g.pns.join(", "))+"</span>":"")+"</span>"+nums(g)+"</button>";
   };
-  /* a main model: just its name; with several variants it opens */
+  /* a main model: its color and name; with several variants it opens */
   var frow=function(f){
     var many=f.vars.length>1,open=many&&!!PO_SUM_EXP[f.key],one=f.vars[0],pn=!many&&one.pns[0]||"";
     var on=!many&&q&&pn&&q===pn.toLowerCase();
     var click=many?"poSumExp(this.getAttribute(\"data-k\"))":"poSumPick(\""+trkEsc(pn)+"\")";
     return "<button class='po-sum-row"+(open?" open":"")+(on?" on":"")+"' data-k='"+trkEsc(f.key)+"'"+(many?" aria-expanded='"+open+"'":"")+
-      " title='"+share(f)+". "+(many?"Show the "+f.vars.length+" variants":(auto?trkEsc(one.name)+" - ":"")+"Show the orders with "+trkEsc(pn||f.key))+"' onclick='"+click+"'>"+
-      "<span class='po-sum-name'>"+trkEsc(auto?(pn||one.name):f.key)+(many?" <span class='po-sum-tag'>"+f.vars.length+" variants "+(open?"&#9652;":"&#9662;")+"</span>":"")+"</span>"+
-      cells(f)+"</button>"+
+      " title='"+(many?"Show the "+f.vars.length+" variants":(auto?trkEsc(one.name)+" - ":"")+"Show the orders with "+trkEsc(pn||f.key))+"' onclick='"+click+"'>"+
+      "<span class='po-sum-name'><i class='po-sum-dot' style='background:"+col(f)+"'></i>"+trkEsc(nameOf(f))+(many?" <span class='po-sum-tag'>"+f.vars.length+" variants "+(open?"&#9652;":"&#9662;")+"</span>":"")+"</span>"+
+      nums(f)+"</button>"+
       (open?"<div class='po-sum-vars'>"+f.vars.map(vrow).join("")+"</div>":"");
   };
-  /* one line that says what the bars show: the most bought and the most spent on */
-  var label=function(f){return "<b>"+trkEsc(auto?(f.vars[0].pns[0]||f.vars[0].name):f.key)+"</b>";};
-  var topS=fams.reduce(function(a,f){return f.spend>a.spend?f:a;},fams[0]),lead="";
-  if(fams.length>1&&u>0){
-    var uTxt=pct(fams[0].units,u)+" of units",sTxt=sp>0?pct(topS.spend,sp)+" of spend":"";
-    lead="<div class='po-sum-lead'>"+(!sTxt?label(fams[0])+" is the most bought: "+uTxt+".":
-      topS===fams[0]?label(topS)+" leads both: "+uTxt+" and "+sTxt+".":
-      label(fams[0])+" is the most bought ("+uTxt+"), but "+label(topS)+" costs the most in total ("+sTxt+").")+"</div>";
-  }
   /* the models not listed, added up, so the rows always make the total */
-  var rest=fams.slice(PO_SUM_SHOW),more="",noun=auto?"item":"model";
+  var more="";
   if(rest.length&&PO_SUM_ALL)more="<button class='po-sum-more' onclick='poSumMore()'>Show fewer</button>";
   else if(rest.length){
-    var o={units:0,cur:{},priced:0};
-    rest.forEach(function(f){o.units+=f.units;poCurMerge(o.cur,f.cur);o.priced+=f.priced;});
-    more="<button class='po-sum-row po-sum-rest' onclick='poSumMore()'><span class='po-sum-name'>"+rest.length+" other "+noun+(rest.length>1?"s":"")+
-      " <span class='po-sum-tag'>Show all &#9662;</span></span>"+
-      "<span class='po-sum-m'><span class='po-sum-bar'></span><span class='po-sum-u'>"+o.units.toLocaleString()+"</span></span>"+
-      "<span class='po-sum-m'><span class='po-sum-bar'></span><span class='po-sum-s po-cur-stack'>"+money(o)+"</span></span></button>";
+    var o={units:restU,cur:{},priced:0};
+    rest.forEach(function(f){poCurMerge(o.cur,f.cur);o.priced+=f.priced;});
+    more="<button class='po-sum-row' onclick='poSumMore()'><span class='po-sum-name'><i class='po-sum-dot' style='background:var(--po-c0)'></i>"+rest.length+" other"+(rest.length>1?"s":"")+
+      " <span class='po-sum-tag'>Show all &#9662;</span></span>"+nums(o)+"</button>";
   }
-  return "<div class='po-sum'>"+head+lead+
-    "<div class='po-sum-cols' aria-hidden='true'><span>"+(auto?"Item":"Model")+"</span><span>Units</span><span>Spent</span></div>"+
-    shown.map(frow).join("")+more+
-    (other&&sp>0?"<div class='po-sum-note'>Spent bars and shares compare in USD.</div>":"")+
+  return "<div class='po-sum'>"+head+
+    "<div class='po-sum-body'>"+ring+"<div class='po-sum-list'>"+(PO_SUM_ALL?fams:top).map(frow).join("")+more+"</div></div>"+
     (miss>0?"<div class='po-sum-note'>"+miss.toLocaleString()+" units have no price on the PO, so they are not in the spend.</div>":"")+
   "</div>";
 }
