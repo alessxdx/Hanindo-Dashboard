@@ -209,7 +209,7 @@ function poUsdTxt(v){return typeof fxFormatUSD==="function"?fxFormatUSD(v):"$"+M
    the months of the picked year, or the years when all are shown. Automotive
    has no printers, so there everything is one amount. */
 function poSpendParts(list){
-  var auto=PO_SECTION===PO_AUTO,r={total:0,printers:0,parts:0,open:0,cols:[]},by={};
+  var auto=PO_SECTION===PO_AUTO,r={total:0,printers:0,parts:0,open:0,cols:[],approx:poSpendCurs(list).some(function(c){return c.cur!=="USD";})},by={};
   function col(k,label,full){by[k]={k:k,label:label,full:full,total:0,printers:0,n:0};r.cols.push(by[k]);}
   if(PO_FYEAR)PO_MONTHS_FULL.forEach(function(m,i){col(PO_FYEAR+"-"+("0"+(i+1)).slice(-2),m.slice(0,3),m+" "+PO_FYEAR);});
   else{
@@ -229,10 +229,9 @@ function poSpendParts(list){
 }
 /* the columns; pointing at (or tapping) one shows its amount at the top right */
 function poSpendColsHtml(sp){
-  var auto=PO_SECTION===PO_AUTO,max=0,top=null;
+  var auto=PO_SECTION===PO_AUTO,max=0,top=null,approx=sp.approx?"&asymp; ":"";
   sp.cols.forEach(function(c){if(c.total>max){max=c.total;top=c;}});
   if(!top||sp.cols.length<2)return "";
-  var approx=poSpendCurs(poFiltered()).some(function(c){return c.cur!=="USD";})?"&asymp; ":"";
   return "<div class='po-sp-chart'><div class='po-sp-l'>"+(PO_FYEAR?"By month":"By year")+"</div>"+
     "<div class='po-sp-read'>Highest: "+top.label+" <b>"+approx+poUsdTxt(top.total)+"</b></div>"+
     "<div class='po-sp-cols'>"+sp.cols.map(function(c){
@@ -249,7 +248,7 @@ function poSpendColsHtml(sp){
 /* printers against parts: one bar, with both amounts under it */
 function poSpendSplitHtml(sp){
   if(PO_SECTION===PO_AUTO||sp.total<=0)return "";
-  var rows=[["pr","Printers",sp.printers],["pt","Parts and accessories",sp.parts]];
+  var rows=[["pr","Printers",sp.printers],["pt","Parts",sp.parts]];
   if(Math.abs(sp.open)>=1)rows.push(["op",sp.open>0?"Not in the items":"Items above the PO total",sp.open]);
   var bar=rows.filter(function(r){return r[2]>0;});
   return "<div class='po-sp-split'><div class='po-sp-l'>Spent on</div>"+
@@ -262,7 +261,7 @@ function poSpendFactsHtml(list,sp){
   if(!list.length)return "";
   var auto=PO_SECTION===PO_AUTO,gs=poModelGroups(list),pr=gs.filter(function(g){return auto||g.printer;});
   var top=pr.length?poSumFamilies(pr,auto)[0]:gs.slice().sort(function(a,b){return b.units-a.units;})[0];
-  return "<div class='po-sp-facts'><div><div class='po-sp-l'>Orders</div><div class='po-sp-v'>"+list.length+"</div><div class='po-sp-s'>"+poUsdTxt(Math.round(sp.total/list.length))+" on average</div></div>"+
+  return "<div class='po-sp-facts'><div><div class='po-sp-l'>Orders</div><div class='po-sp-v'>"+list.length+"</div><div class='po-sp-s'>"+(sp.approx?"&asymp; ":"")+poUsdTxt(Math.round(sp.total/list.length))+" on average</div></div>"+
     (top?"<div><div class='po-sp-l'>Most bought</div><div class='po-sp-v po-sp-name'>"+trkEsc(pr.length?top.key:top.name)+"</div><div class='po-sp-s'>"+top.units.toLocaleString()+" units</div></div>":"")+"</div>";
 }
 /* The spend card follows the year, office and search. The current year is
@@ -272,7 +271,7 @@ function poRenderStats(){
   if(!el)return;
   if(poIsFire()){poFireStats(el,poFiltered());return;}
   var all=poFiltered(),sp=poSpendParts(all),ny=poThisYear(),sub=[];
-  if(poSpendCurs(all).some(function(c){return c.cur!=="USD";}))sub.push("&asymp; "+poUsdTxt(sp.total)+" USD in total");
+  if(sp.approx)sub.push("&asymp; "+poUsdTxt(sp.total)+" USD in total");
   if(PO_FYEAR===ny){
     var d=new Date(),md=("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
     var was=0;
@@ -470,6 +469,11 @@ function poWhatHtml(p){
   if(printers.length)return "<b>"+printers.map(one).join(", ")+"</b>"+(parts.length?" <span>+ "+parts.length+" kind"+(parts.length===1?"":"s")+" of parts</span>":"");
   return parts.slice(0,2).map(one).join(", ")+(parts.length>2?" <span>+ "+(parts.length-2)+" more</span>":"");
 }
+/* the whole line also shows on pointing at it, for when it is cut short */
+function poWhatCell(p){
+  var h=poWhatHtml(p);
+  return "<td class='po-c-what'><div title='"+h.replace(/<[^>]*>/g,"").replace(/'/g,"&#39;")+"'>"+(h||"&mdash;")+"</div></td>";
+}
 function poTableHtml(list){
   if(!list.length)return poEmptyHtml();
   var fire=poIsFire();
@@ -488,7 +492,7 @@ function poTableHtml(list){
       g.map(function(p){
         return "<tr class='po-row"+(PO_SEL===p._id?" sel":"")+"' onclick='poSelect(\""+p._id+"\")'>"+
           "<td class='po-c-no'><span class='po-q'>"+trkEsc(p.poNumber)+"</span>"+poHitHtml(p)+"</td>"+
-          (fire?"":"<td class='po-c-what'><div>"+(poWhatHtml(p)||"&mdash;")+"</div></td>")+
+          (fire?"":poWhatCell(p))+
           (fire?"":auto?"<td class='po-c-of po-c-sup'><span class='po-q'>"+trkEsc(p.vendor||"")+"</span></td>":"<td class='po-c-of po-oftxt-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office||"")+"</td>")+
           "<td class='po-c-date'>"+(p.date?trkFmtDate(p.date):"&mdash;")+"</td>"+
           "<td class='num po-c-amt'>"+poFmtMoney(p.total,p.currency)+"</td>"+

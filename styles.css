@@ -4231,7 +4231,7 @@ font[size="7"]{font-size:2em;line-height:1.3}
 :root[data-theme="dark"]{--po-pr:#7fb0d2;--po-pt:#466a83;--po-op:#5b616b}
 .po-sp{display:grid;grid-template-columns:auto minmax(250px,1fr) auto minmax(300px,1.5fr);gap:20px 36px;align-items:start}
 .po-sp>div+div{border-left:1px solid var(--divider);padding-left:36px}
-.po-sp:not(:has(.po-sp-split)){grid-template-columns:auto auto minmax(300px,1fr)}
+.po-sp:not(:has(.po-sp-split)){grid-template-columns:minmax(0,1fr) auto minmax(370px,1fr)}
 .po-sp-l{font-size:12.5px;font-weight:600;color:var(--text-muted);line-height:1.5}
 .po-sp i{display:block}
 .po-sp-pr{background:var(--po-pr)}.po-sp-pt{background:var(--po-pt)}.po-sp-op{background:var(--po-op)}
