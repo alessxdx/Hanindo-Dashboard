@@ -77,8 +77,17 @@ function posivaWhich(){
   if(!NT_POSIVA)return "";
   return NT_VIEW==="expenses"?"exp":"notes";
 }
+/* the company's official registered name, under the title of both Posiva pages */
+var POSIVA_CO_NAME="POSIVA (Shanghai) Technology Co., Ltd";
+function posivaCoSync(){
+  var el=document.getElementById("posiva-co");if(!el)return;
+  var on=!!posivaWhich();
+  if(on&&!el.firstChild)el.innerHTML=trkSolLogo("Posiva")+"<span class='posiva-co-name'>"+trkEsc(POSIVA_CO_NAME)+"</span>";
+  el.hidden=!on;
+}
 function posivaSyncNav(){
   var w=posivaWhich();
+  posivaCoSync();
   document.querySelectorAll(".nav-item[data-posiva]").forEach(function(b){b.classList.toggle("active",!!w&&b.getAttribute("data-posiva")===w);});
   var notes=document.querySelector(".nav-item[data-tab='others']");
   if(notes)notes.classList.toggle("active",typeof currentTab!=="undefined"&&currentTab==="others"&&!w);
