@@ -3728,8 +3728,7 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .po-cur-code{font-size:.74em;font-weight:600;color:var(--text-muted);letter-spacing:.03em}
 .po-cur-amt+.po-cur-amt{margin-left:16px}
 .po-cur-stack .po-cur-amt{display:block;margin-left:0}
-.po-sum-cols,.po-sum-row{grid-template-columns:minmax(150px,1.3fr) minmax(80px,2fr) 80px 150px}
-@media (max-width:700px){.po-sum-cols,.po-sum-row{grid-template-columns:minmax(0,1fr) 56px 118px;gap:10px}.po-grp2 .po-cur-amt{display:block;margin-left:0;text-align:right}.po-sum-figs .po-cur-row .po-cur-amt{display:block;margin-left:0}}
+@media (max-width:700px){.po-grp2 .po-cur-amt{display:block;margin-left:0;text-align:right}.po-sum-figs .po-cur-row .po-cur-amt{display:block;margin-left:0}}
 .stat-grid:has(>.po-stat:only-child){grid-template-columns:minmax(0,1fr)!important}
 .stat-grid:has(>.po-stat:only-child)>.stat{grid-column:auto}
 .po-stat-cur{font-size:.45em;font-weight:600;color:var(--text-muted);letter-spacing:.04em;margin-left:2px}
@@ -3990,28 +3989,45 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .po-sum-figs{display:flex;gap:18px;font-size:13px;color:var(--text-muted)}
 .po-sum-figs b{font-size:15px;color:var(--text-strong)}
 .po-sum-chev{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--accent)}
-.po-sum-cols,.po-sum-row{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(80px,2fr) 80px 120px;gap:16px;align-items:center}
+.po-sum-cols,.po-sum-row{display:grid;grid-template-columns:minmax(170px,1fr) minmax(0,1.5fr) minmax(0,1.5fr);gap:32px;align-items:center}
 .po-sum-cols{padding:8px 12px;border-radius:8px;background:var(--bg-accent-soft);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
-.po-sum-cols span:nth-child(n+3),.po-sum-u,.po-sum-s{text-align:right;white-space:nowrap}
+.po-sum-u,.po-sum-s{flex:none;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.po-sum-u{width:60px}
+.po-sum-s{width:122px}
+.po-sum-m{display:flex;align-items:center;gap:12px;min-width:0}
+.po-sum-lead{padding:0 10px 12px;font-size:13.5px;color:var(--text-muted)}
+.po-sum-lead b{color:var(--text-strong)}
 .po-sum-row{width:100%;background:none;border:0;border-bottom:var(--row-line);padding:11px 12px;font:inherit;font-size:14px;color:var(--text);text-align:left;cursor:pointer;border-radius:0}
 .po-sum-row:hover{background:var(--bg-hover)}
 .po-sum-row.on,.po-sum-row.open{background:var(--bg-accent-soft)}
 .po-sum-name{font-weight:700;color:var(--text-strong);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .po-sum-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--accent);background:var(--bg-accent-soft);border:1px solid var(--border)}
-.po-sum-bar{display:block;height:8px;border-radius:999px;background:var(--bg-soft);overflow:hidden}
-.po-sum-bar i{display:block;height:100%;border-radius:999px;background:var(--accent);opacity:.75}
+.po-sum-bar{display:block;flex:1;min-width:0;height:14px}
+.po-sum-bar i{display:block;height:100%;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--accent) 50%,var(--bg-stat))}
+.po-sum-bar i.top{background:var(--accent)}
 .po-sum-u{font-weight:700;font-size:15px;color:var(--text-strong)}
 .po-sum-s{color:var(--text-muted)}
 .po-sum-vars{background:var(--bg-soft);border-bottom:1px solid var(--border)}
-.po-sum-var{padding:8px 12px 8px 28px;font-size:13px;border-bottom:1px dashed var(--border)}
+.po-sum-var{padding:8px 12px;font-size:13px;border-bottom:1px dashed var(--border)}
 .po-sum-var:last-child{border-bottom:0}
-.po-sum-var .po-sum-name{font-weight:500;white-space:normal}
+.po-sum-var .po-sum-name{font-weight:500;white-space:normal;padding-left:16px}
 .po-sum-var .po-sum-u{font-size:13.5px}
-.po-sum-var .po-sum-bar{height:5px}
+.po-sum-var .po-sum-bar{height:8px}
+.po-sum-rest{border-bottom:0}
+.po-sum-rest .po-sum-name{font-weight:600;color:var(--text-muted)}
 .po-sum-pn{font-weight:400;font-size:11.5px;color:var(--text-muted)}
 .po-sum-more{background:none;border:0;padding:12px 12px 2px;font:inherit;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer}
 .po-sum-note{padding:6px 12px 0;font-size:12px;color:var(--text-muted)}
-@media (max-width:700px){.po-sum-cols,.po-sum-row{grid-template-columns:minmax(0,1fr) 60px 96px;gap:10px}.po-sum-bar,.po-sum-cols span:nth-child(2){display:none}}
+/* phone: the name on its own line, units and money side by side below it */
+@media (max-width:700px){
+  .po-sum-cols,.po-sum-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 18px}
+  .po-sum-cols span:first-child{display:none}
+  .po-sum-name{grid-column:1/-1}
+  .po-sum-m{flex-direction:column;align-items:stretch;gap:4px}
+  .po-sum-bar{flex:none;height:10px}
+  .po-sum-rest .po-sum-bar{display:none}
+  .po-sum-u,.po-sum-s{width:auto;text-align:left}
+}
 /* By model: the printer each group of parts is for stands out in its own colour */
 .po-models .po-sub td,.po-models tr.po-sub{background:var(--bg-accent-soft)}
 .po-models .po-sub td:first-child{color:var(--accent);font-size:13px;letter-spacing:.02em}
