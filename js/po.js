@@ -326,37 +326,26 @@ function renderPOs(){
   PO_LIST.filter(poInSec).forEach(function(p){var y=poYear(p);if(y&&years.indexOf(y)===-1)years.push(y);});
   years.sort().reverse();
 
-  /* sections as logos, under CUSTOM its three companies, then view, search
-     and year with the add button */
+  /* one row: menus for the company, its office and the year, then search and view */
   var fire=poIsFire();
-  var tabs="<div class='po-secs'>"+PO_SECS.map(function(s){
-    var on=PO_SECTION===s[0];
-    return "<button class='po-co"+(on?" on":"")+"'"+(on?" aria-current='page'":"")+" onclick='poGo(\""+s[0]+"\")'>"+poLogo(s[2],"")+"<span class='po-co-n'>"+s[1]+"</span></button>";
-  }).join("")+"</div>"+
-    (PO_SECTION?"":"<div class='po-cos' role='group' aria-label='Company'>"+
-      "<button class='po-co po-co-all"+(PO_FOFFICE?"":" on")+"' aria-pressed='"+!PO_FOFFICE+"' onclick='poPickOffice(\"\")'>All offices</button>"+
-      ["China","Singapore","Indonesia"].map(function(o){
-        var on=PO_FOFFICE===o,c=PO_COS[o];
-        return "<button class='po-co"+(on?" on":"")+"' title='"+c[1]+", "+o+"' aria-pressed='"+on+"' onclick='poPickOffice(\""+(on?"":o)+"\")'>"+poLogo(c[0],c[1]+", "+o)+"</button>";
-      }).join("")+"</div>");
-  var add=""; /* no add button: POs and expenses are imported */
+  var menus=uiDropdown({key:"po-sec",onPick:"poGo",cur:PO_SECTION,opts:PO_SECS.map(function(s){return {value:s[0],label:s[1],logo:s[2]};})})+
+    (PO_SECTION?"":uiDropdown({key:"po-office",onPick:"poPickOffice",cur:PO_FOFFICE,opts:[{value:"",label:"All offices"}].concat(["China","Singapore","Indonesia"].map(function(o){
+      return {value:o,label:PO_COS[o][1],logo:PO_COS[o][0]};
+    }))}))+
+    uiDropdown({key:"po-year",onPick:"poPickYear",cur:PO_FYEAR,opts:[{value:"",label:"All years"}].concat(years.map(function(y){return {value:y,label:y};}))});
   var seg="<div class='po-seg'>"+[["list",fire?"List":"Orders"],["models",fire?"By group":"By model"]].map(function(v){
     return "<button class='po-seg-btn"+(PO_VIEW===v[0]?" active":"")+"' onclick='poSetView(\""+v[0]+"\")'>"+v[1]+"</button>";
   }).join("")+"</div>";
   var more=0;
   if(PO_SEARCH.trim()&&PO_FYEAR)more=poFiltered({year:""}).length-list.length;
   var toolbar=
-    "<div class='po-bar'>"+seg+
+    "<div class='po-bar po-menus'>"+menus+
       "<div class='po-filt'><label class='po-searchbox'>"+
         "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><circle cx='11' cy='11' r='7'/><path d='M20 20l-4-4'/></svg>"+
         "<input id='po-search' placeholder='"+(fire?"Search item or supplier":"Search PO no., model or P/N")+"' value='"+trkEsc(PO_SEARCH)+"' oninput='poSearchInput(this.value)'>"+
       "</label>"+
     "</div>"+
-    /* years as always-visible buttons, not hidden in a menu */
-    "<div class='po-seg po-years' role='group' aria-label='Year'>"+[["","All years"]].concat(years.map(function(y){return [y,y];})).map(function(y){
-      var on=PO_FYEAR===y[0];
-      return "<button class='po-seg-btn"+(on?" active":"")+"' aria-pressed='"+on+"' onclick='poPickYear(\""+y[0]+"\")'>"+y[1]+"</button>";
-    }).join("")+"</div>"+add+"</div>"+
+    seg+"</div>"+
     /* the page opens on this year: a search says when older years match too */
     (more>0?"<button class='po-more' onclick='poPickYear(\"\")'>"+more+" more in other years &middot; <u>search all years</u></button>":"");
 
@@ -369,7 +358,8 @@ function renderPOs(){
     poMarkHits();
     return;
   }
-  content.innerHTML=tabs+toolbar+(fire?"":poGapHtml())+(fire?(PO_VIEW==="models"?poFireGroupsHtml(list):poTableHtml(list)):(PO_VIEW==="models"?poModelsHtml(list):poSummaryHtml(poSumPicked()?poFiltered({noSearch:true}):list)+poTableHtml(list)));
+  var ringOf=poSumPicked()?poFiltered({noSearch:true}):list;
+  content.innerHTML=toolbar+(fire?"":poGapHtml())+(fire?(PO_VIEW==="models"?poFireGroupsHtml(list):poTableHtml(list)):(PO_VIEW==="models"?poModelsHtml(list):poSummaryHtml(ringOf)+poTableHtml(list,poRingColors(ringOf))));
   poMarkHits();
 }
 
@@ -399,7 +389,7 @@ function poPickYear(v){PO_YEARS[poYearKey()]=v;PO_FYEAR=v;poDropSel();renderPOs(
 
 /* ===== filter menus — styled replacements for <select>, whose open list
    the browser draws and can't be themed. Shared by the PO page and the
-   tracker. cfg: {key, opts:[{value,label,count,dot}], cur (a value, or an
+   tracker. cfg: {key, opts:[{value,label,count,dot,logo}], cur (a value, or an
    array when multi), onPick: name of a global fn called with the value,
    multi: keep the menu open and tick several, label: button text override,
    foot: [{value,label}] extra actions under a divider} ===== */
@@ -411,17 +401,19 @@ function uiDropdown(cfg){
   var dot=function(o){return o.dot?"<span class='po-dd-dot po-of-"+o.dot+"'></span>":(o.color?"<span class='po-dd-dot' style='background:"+o.color+"'></span>":"");};
   /* single-choice menus close on a pick; multi-select ones stay open */
   var pick=function(v,close){return "onclick='"+(close||!multi?"UI_DD_OPEN=\"\";":"")+cfg.onPick+"(\""+trkEsc(v)+"\")'";};
+  /* a company shows as its logo, with the name beside it in the open menu */
+  var logo=function(o,alt){return o&&o.logo?poLogo(o.logo,alt):"";};
   var btnLabel=cfg.label!==undefined?cfg.label:sel.label;
   var btnCount=cfg.count!==undefined?cfg.count:(sel?sel.count:undefined);
   return "<div class='po-dd"+(UI_DD_OPEN===cfg.key?" open":"")+"' data-dd='"+cfg.key+"'>"+
     "<button class='po-dd-btn' aria-haspopup='listbox' onclick='uiDdToggle(event,\""+cfg.key+"\")'>"+
-      (sel?dot(sel):"")+"<span class='po-dd-txt'>"+trkEsc(btnLabel)+"</span>"+(btnCount!==undefined?"<span class='po-dd-n'>"+btnCount+"</span>":"")+
+      (sel?dot(sel):"")+(logo(sel,btnLabel)||"<span class='po-dd-txt'>"+trkEsc(btnLabel)+"</span>")+(btnCount!==undefined?"<span class='po-dd-n'>"+btnCount+"</span>":"")+
       "<svg class='po-dd-chev' viewBox='0 0 16 16' aria-hidden='true'><path d='M4 6l4 4 4-4' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>"+
     "</button>"+
     "<div class='po-dd-menu' role='listbox'"+(multi?" aria-multiselectable='true'":"")+">"+cfg.opts.map(function(o){
       var on=isOn(o.value);
       return "<button class='po-dd-item"+(on?" active":"")+(o.sep?" po-dd-sep":"")+"' role='option' aria-selected='"+on+"' "+pick(o.value)+">"+
-        "<span class='po-dd-check'>"+(on?"&#10003;":"")+"</span>"+dot(o)+"<span class='po-dd-lbl'>"+trkEsc(o.label)+"</span>"+(o.count!==undefined?"<span class='po-dd-n'>"+o.count+"</span>":"")+"</button>";
+        "<span class='po-dd-check'>"+(on?"&#10003;":"")+"</span>"+dot(o)+logo(o,"")+"<span class='po-dd-lbl'>"+trkEsc(o.label)+"</span>"+(o.count!==undefined?"<span class='po-dd-n'>"+o.count+"</span>":"")+"</button>";
     }).join("")+
     ((cfg.foot&&cfg.foot.length)?"<div class='po-dd-foot'>"+cfg.foot.map(function(f){return "<button "+pick(f.value,true)+">"+trkEsc(f.label)+"</button>";}).join("")+"</div>":"")+
     "</div>"+
@@ -453,28 +445,42 @@ function poUsdSum(list){
   var t=0;list.forEach(function(p){var u=poUsd(p.total,p.currency);if(u!==null)t+=u;});
   return typeof fxFormatUSD==="function"?fxFormatUSD(t):"$"+Math.round(t).toLocaleString();
 }
-/* what a PO ordered, in one line: its printers by model and how many kinds of
-   parts came with them; an order of parts only names the two biggest */
-function poWhatHtml(p){
-  var auto=p.section===PO_AUTO,pr={},pt={};
+/* the item of a PO that cost most (one printer model counts as one item) and
+   how many others came with it; a printer is a tag in its ring color */
+function poBiggest(p){
+  var auto=p.section===PO_AUTO,by={};
   poLinesFor(p._id).forEach(function(l){
     var is=!auto&&poIsPrinter(l.pn),name=poModelName({desc:l.description,pns:[l.pn],printer:is});
-    var k=is?(poPrinterIn(l.description)||name):poModelKey(l),to=is?pr:pt;
-    var g=to[k]=to[k]||{name:is?k:name,qty:0,sum:0};
+    var fam=is?(poPrinterIn(l.description)||name):"",k=is?"p|"+fam:"l|"+poModelKey(l);
+    var g=by[k]=by[k]||{name:fam||name,printer:is,qty:0,sum:0};
     g.qty+=l.qty;g.sum+=l.qty*(l.unitPrice||0);
   });
-  var vals=function(o){return Object.keys(o).map(function(k){return o[k];});};
-  var printers=vals(pr).sort(function(a,b){return b.qty-a.qty;}),parts=vals(pt).sort(function(a,b){return b.sum-a.sum||b.qty-a.qty;});
-  var one=function(g){return g.qty.toLocaleString()+"&times; "+trkEsc(g.name);};
-  if(printers.length)return "<b>"+printers.map(one).join(", ")+"</b>"+(parts.length?" <span>+ "+parts.length+" kind"+(parts.length===1?"":"s")+" of parts</span>":"");
-  return parts.slice(0,2).map(one).join(", ")+(parts.length>2?" <span>+ "+(parts.length-2)+" more</span>":"");
+  var all=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return b.sum-a.sum||b.qty-a.qty;});
+  return all.length?{top:all[0],more:all.length-1}:null;
 }
-/* the whole line also shows on pointing at it, for when it is cut short */
-function poWhatCell(p){
-  var h=poWhatHtml(p);
-  return "<td class='po-c-what'><div title='"+h.replace(/<[^>]*>/g,"").replace(/'/g,"&#39;")+"'>"+(h||"&mdash;")+"</div></td>";
+function poWhatCell(p,colors){
+  var b=poBiggest(p);
+  if(!b)return "<td class='po-c-what'>&mdash;</td>";
+  var t=b.top.qty.toLocaleString()+"&times; "+trkEsc(b.top.name);
+  return "<td class='po-c-what'><div title='"+t+"'>"+
+    (b.top.printer?"<span class='po-tag'><i style='background:var(--po-c"+((colors||{})[b.top.name]||0)+")'></i>"+t+"</span>":t)+
+    (b.more?" <span class='po-w-more'>+ "+b.more+" more</span>":"")+"</div></td>";
 }
-function poTableHtml(list){
+/* the ring's colors, so a model has the same one in the list (grey = not listed there) */
+function poRingColors(list){
+  if(PO_SECTION)return {};
+  return poSumColors(poSumFamilies(poModelGroups(list).filter(function(g){return g.printer;}),false).slice(0,PO_SUM_SHOW),false);
+}
+/* months open and close; the newest starts open, and so does every month of a search */
+var PO_MOPEN={};
+function poMonthKey(ml){return ml+"|"+poQuery();}
+function poMonthOpen(ml,first){var k=poMonthKey(ml);return PO_MOPEN[k]!==undefined?PO_MOPEN[k]:first||!!poQuery();}
+function poMonthToggle(ml,open){
+  PO_MOPEN[poMonthKey(ml)]=open;
+  if(!open&&PO_LIST.some(function(p){return p._id===PO_SEL&&poMonthLabel(p)===ml;}))PO_SEL="";
+  renderPOs();
+}
+function poTableHtml(list,colors){
   if(!list.length)return poEmptyHtml();
   var fire=poIsFire();
   var groups=[],byLabel={};
@@ -483,26 +489,37 @@ function poTableHtml(list){
     if(!byLabel[ml]){byLabel[ml]=[];groups.push(ml);}
     byLabel[ml].push(p);
   });
-  /* simple list: month heading with its total, then one row per PO */
-  var cols=fire?3:5,auto=PO_SECTION===PO_AUTO;
-  var rows=groups.map(function(ml){
+  /* month heading with its total, then one row per PO */
+  var auto=PO_SECTION===PO_AUTO,who=auto||(!fire&&!PO_FOFFICE); /* one office picked: no need to repeat it */
+  var cols=fire?3:who?5:4;
+  var rows=groups.map(function(ml,i){
     var g=byLabel[ml];
-    return "<tr class='po-grp2'><td colspan='"+(cols-1)+"'>"+ml+"</td>"+
-      "<td class='num'>"+(fire?poFmtMoney(g.reduce(function(t,p){return t+(p.total||0);},0),"IDR"):poCurSum(g))+"</td></tr>"+
+    if(fire)return "<tr class='po-grp2'><td colspan='2'>"+ml+"</td><td class='num'>"+poFmtMoney(g.reduce(function(t,p){return t+(p.total||0);},0),"IDR")+"</td></tr>"+
       g.map(function(p){
         return "<tr class='po-row"+(PO_SEL===p._id?" sel":"")+"' onclick='poSelect(\""+p._id+"\")'>"+
           "<td class='po-c-no'><span class='po-q'>"+trkEsc(p.poNumber)+"</span>"+poHitHtml(p)+"</td>"+
-          (fire?"":poWhatCell(p))+
-          (fire?"":auto?"<td class='po-c-of po-c-sup'><span class='po-q'>"+trkEsc(p.vendor||"")+"</span></td>":"<td class='po-c-of po-oftxt-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office||"")+"</td>")+
           "<td class='po-c-date'>"+(p.date?trkFmtDate(p.date):"&mdash;")+"</td>"+
+          "<td class='num po-c-amt'>"+poFmtMoney(p.total,p.currency)+"</td></tr>";
+      }).join("");
+    var open=poMonthOpen(ml,i===0)||g.some(function(p){return p._id===PO_SEL;});
+    return "<tr class='po-grp2 po-mon' onclick='poMonthToggle(\""+ml+"\","+!open+")'><td colspan='"+(cols-1)+"'>"+
+        "<button class='po-mon-b' aria-expanded='"+open+"'><svg viewBox='0 0 16 16' aria-hidden='true'><path d='M6 4l4 4-4 4' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>"+ml+
+        "<span class='po-mon-n'>"+g.length+" order"+(g.length===1?"":"s")+"</span></button></td>"+
+      "<td class='num'>"+poCurSum(g)+"</td></tr>"+
+      (open?g.map(function(p){
+        return "<tr class='po-row"+(PO_SEL===p._id?" sel":"")+"' onclick='poSelect(\""+p._id+"\")'>"+
+          "<td class='po-c-date'>"+(p.date?trkFmtDate(p.date).replace(/ \d{4}$/,""):"&mdash;")+"</td>"+
+          "<td class='po-c-no'><span class='po-q'>"+trkEsc(p.poNumber)+"</span>"+poHitHtml(p)+"</td>"+
+          poWhatCell(p,colors)+
+          (who?auto?"<td class='po-c-of po-c-sup'><span class='po-q'>"+trkEsc(p.vendor||"")+"</span></td>":"<td class='po-c-of po-oftxt-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office||"")+"</td>":"")+
           "<td class='num po-c-amt'>"+poFmtMoney(p.total,p.currency)+"</td>"+
         "</tr>";
-      }).join("");
+      }).join(""):"");
   }).join("");
   var sel=PO_SEL?PO_LIST.filter(function(p){return p._id===PO_SEL;})[0]:null;
   return "<div class='po-split"+(sel?" has-sel":"")+"'>"+
-    "<div class='po-table-wrap'><table class='po-table po-list po-simple'>"+
-      "<thead><tr><th>"+(fire?"Expense sheet":"PO")+"</th>"+(fire?"":"<th>Ordered</th><th>"+(auto?"Supplier":"Office")+"</th>")+"<th>Date</th><th class='num'>Amount</th></tr></thead>"+
+    "<div class='po-table-wrap'><table class='po-table po-list po-simple"+(fire?"":" po-months")+"'>"+
+      "<thead><tr>"+(fire?"<th>Expense sheet</th><th>Date</th>":"<th>Date</th><th>PO</th><th>Biggest item</th>"+(who?"<th>"+(auto?"Supplier":"Office")+"</th>":""))+"<th class='num'>Amount</th></tr></thead>"+
       "<tbody>"+rows+"</tbody></table></div>"+
     (sel?(sel.section===PO_FIRE?poFirePanelHtml(sel):poPanelHtml(sel)):"")+
   "</div>";

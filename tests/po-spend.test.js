@@ -1,4 +1,4 @@
-/* The spend card and the Ordered column on Purchase Orders (js/po.js).
+/* The spend card and the order list on Purchase Orders (js/po.js).
    Made-up orders. */
 "use strict";
 const test = require("node:test");
@@ -14,7 +14,7 @@ function load(orders, year = "2026") {
     localStorage: { getItem: () => null, setItem() {} },
     document: { getElementById: () => null, addEventListener() {} },
     window: {},
-    trkEsc: (s) => String(s).replace(/</g, "&lt;"),
+    trkEsc: (s) => String(s).replace(/</g, "&lt;").replace(/>/g, "&gt;"),
     fxToUSD: (v, cur) => (cur === "USD" ? v : v / 2),
   };
   vm.createContext(sb);
@@ -59,18 +59,33 @@ test("no orders found does not break the card", () => {
   assert.equal(sb.poSpendColsHtml(sp) + sb.poSpendSplitHtml(sp) + sb.poSpendFactsHtml([], sp), "");
 });
 
-test("an order shows its printers by model, then how many kinds of parts", () => {
-  const sb = load([{ date: "2026-03-05", lines: [CABLE, K80, ["915A2", "K80 RS232", 5, 90], HEAD] }]);
-  assert.equal(strip(sb.poWhatHtml(sb.PO_LIST[0])), "15x K80 + 2 kinds of parts");
+test("an order previews only the item that cost most, one printer model counted as one item", () => {
+  const sb = load([{ date: "2026-03-05", lines: [["21B", "Scanner", 1, 1200], CABLE, K80, ["915A2", "K80 RS232", 5, 90]] }]);
+  const cell = sb.poWhatCell(sb.PO_LIST[0], { K80: 3 });
+  assert.equal(strip(cell), "15x K80 + 2 more");
+  assert.match(cell, /--po-c3/);
 });
 
-test("an order of parts names the two that cost most", () => {
-  const sb = load([{ date: "2026-03-05", lines: [CABLE, HEAD, ["21A", "Roller <b>", 1, 60]] }]);
-  assert.equal(sb.poWhatHtml(sb.PO_LIST[0]).replace(/&times;/g, "x"), "5x Thermal head K80, 1x Roller &lt;b> <span>+ 1 more</span>");
+test("a part that cost more than the printers is the preview", () => {
+  const sb = load([{ date: "2026-03-05", lines: [K80, ["21A", "Roller <b>", 1, 6000]] }]);
+  assert.equal(strip(sb.poWhatCell(sb.PO_LIST[0], {})), "1x Roller &lt;b&gt; + 1 more");
+});
+
+test("the newest month starts open, the others open on a click; a search opens all", () => {
+  const sb = load([{ date: "2026-05-01", lines: [K80] }, { date: "2026-03-05", lines: [CABLE] }]);
+  sb.trkFmtDate = (d) => d;
+  sb.renderPOs = () => {};
+  const shown = () => [...sb.poTableHtml(sb.PO_LIST, {}).matchAll(/poSelect\("(p\d)"\)/g)].map((m) => m[1]).join();
+  assert.equal(shown(), "p0");
+  sb.poMonthToggle("March 2026", true);
+  sb.poMonthToggle("May 2026", false);
+  assert.equal(shown(), "p1");
+  sb.PO_SEARCH = "k80";
+  assert.equal(shown(), "p0,p1");
 });
 
 test("Automotive has no printer split", () => {
   const sb = load([{ date: "2026-03-05", section: "Automotive", currency: "EUR", lines: [["915A1", "Wheel balancer", 2, 100]] }]);
   assert.equal(sb.poSpendSplitHtml(sb.poSpendParts(sb.PO_LIST)), "");
-  assert.equal(strip(sb.poWhatHtml(sb.PO_LIST[0])), "2x Wheel balancer");
+  assert.equal(strip(sb.poWhatCell(sb.PO_LIST[0])), "2x Wheel balancer");
 });
