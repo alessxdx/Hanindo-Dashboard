@@ -77,13 +77,23 @@ function posivaWhich(){
   if(!NT_POSIVA)return "";
   return NT_VIEW==="expenses"?"exp":"notes";
 }
+/* the company's official registered name: the header of both Posiva pages, so the
+   title below it is just Updates / Expenses */
+var POSIVA_CO_NAME="POSIVA (Shanghai) Technology Co., Ltd";
+function posivaCoSync(){
+  var el=document.getElementById("posiva-co");if(!el)return;
+  var on=!!posivaWhich();
+  if(on&&!el.firstChild)el.innerHTML=trkSolLogo("Posiva")+"<span class='posiva-co-name'>"+trkEsc(POSIVA_CO_NAME)+"</span>";
+  el.hidden=!on;
+}
 function posivaSyncNav(){
   var w=posivaWhich();
+  posivaCoSync();
   document.querySelectorAll(".nav-item[data-posiva]").forEach(function(b){b.classList.toggle("active",!!w&&b.getAttribute("data-posiva")===w);});
   var notes=document.querySelector(".nav-item[data-tab='others']");
   if(notes)notes.classList.toggle("active",typeof currentTab!=="undefined"&&currentTab==="others"&&!w);
   var t=document.getElementById("page-title");
-  if(t&&typeof currentTab!=="undefined"&&currentTab==="others")t.textContent=w?(w==="exp"?"Posiva Expenses":"Posiva Updates"):(TAB_TITLES.others||"Notes");
+  if(t&&typeof currentTab!=="undefined"&&currentTab==="others")t.textContent=w?(w==="exp"?"Expenses":"Updates"):(TAB_TITLES.others||"Notes");
 }
 /* ---------- search (one box for Notes and Expenses) ---------- */
 var NT_Q="";

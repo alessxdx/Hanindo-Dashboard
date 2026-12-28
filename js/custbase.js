@@ -26,9 +26,17 @@ function cbCat(p){
   return "ongoing";
 }
 /* one key per company, so "PT. Festo" (tracker) and "PT Festo" (sales) meet */
-function cbKey(name){
+function cbNorm(name){
   return String(name||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/^pt /,"");
 }
+/* full company name -> the short name older records use, from the
+   customer_defaults table, so both stay one customer everywhere */
+var CB_SHORT={};
+function cbSetShortNames(rows){
+  CB_SHORT={};
+  rows.forEach(function(r){if(r.short_name)CB_SHORT[cbNorm(r.customer)]=cbNorm(r.short_name);});
+}
+function cbKey(name){var k=cbNorm(name);return CB_SHORT.hasOwnProperty(k)?CB_SHORT[k]:k;}
 function cbUSD(p){
   if(p.estValue===null||isNaN(p.estValue))return null;
   return (typeof fxToUSD==="function")?fxToUSD(p.estValue,p.currency):(p.currency==="USD"?p.estValue:null);
