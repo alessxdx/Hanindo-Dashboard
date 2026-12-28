@@ -43,7 +43,7 @@ function ddBuild(){
   var q=el.value.trim().toLowerCase(),filter=DD.typed&&q,seen={};
   vals.forEach(function(v){
     v=String(v);var k=v.toLowerCase();
-    if(seen["$"+k]||(filter&&k.indexOf(q)<0))return;
+    if(seen["$"+k]||(filter&&k.indexOf(q)<0&&!(el._ddAlso&&el._ddAlso(v).toLowerCase().indexOf(q)>-1)))return;
     seen["$"+k]=1;out.push({label:v,group:"",on:!el._ddPick&&k===q});
   });
   /* typed exactly the only suggestion: nothing left to offer */

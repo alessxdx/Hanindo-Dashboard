@@ -45,7 +45,7 @@ All tables live in the `public` schema and have row level security on, with one 
 | Table | Used by | Created by |
 | --- | --- | --- |
 | `tracker_projects`, `tracker_entries` | Project Tracker | `supabase/setup.sql` section 1 |
-| `customer_defaults` | Add Project: the country, office and solution to fill in per customer (blank = leave blank) | section 9 |
+| `customer_defaults` | Add Project: full company names to suggest, the short name older records use, and the country, office and solution to fill in (blank = leave blank) | section 9 |
 | `purchase_orders`, `po_lines` | Purchase Orders (also Fire Fighting expense sheets, via `section`) | section 2 |
 | `pricing_profiles` | Pricing Calculator markup rules (the app seeds three defaults when empty) | section 3 |
 | `expenses` | Notes → Expenses | section 4 |

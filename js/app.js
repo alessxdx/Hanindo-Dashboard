@@ -55,6 +55,7 @@ function navTo(tab, sel){
   if(typeof trkSyncToolbar === "function") trkSyncToolbar();
   var title = document.getElementById("page-title");
   if(title) title.textContent = TAB_TITLES[currentTab] || "";
+  if(typeof posivaCoSync === "function") posivaCoSync();
 
 
   // Close mobile sidebar after selection

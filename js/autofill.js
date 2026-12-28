@@ -68,8 +68,24 @@ function trkAfFromContact(info){
 }
 /* the row agreed for this customer in customer_defaults, if there is one */
 function trkAfSaved(customer){
-  var key=cbKey(customer);
-  return key?TRK_CUST_DEFAULTS.filter(function(r){return cbKey(r.customer)===key;})[0]:null;
+  var n=cbNorm(customer);
+  if(!n)return null;
+  return TRK_CUST_DEFAULTS.filter(function(r){return cbNorm(r.customer)===n;})[0]||
+    TRK_CUST_DEFAULTS.filter(function(r){return r.short_name&&cbNorm(r.short_name)===n;})[0]||null;
+}
+/* Customer suggestions: every company in customer_defaults by its full
+   name, plus anyone else in the tracker and sales records. A short name
+   ("Acme") gives way to its full one ("Acme Pte Ltd"). */
+function trkCustomerNames(){
+  var full={},short={};
+  TRK_CUST_DEFAULTS.forEach(function(r){full[cbNorm(r.customer)]=r.customer;if(r.short_name)short[cbNorm(r.short_name)]=1;});
+  var rest=trkComboValues("customer").filter(function(v){var n=cbNorm(v);return !full[n]&&!short[n];});
+  return Object.keys(full).map(function(n){return full[n];}).concat(rest).sort(trkAlpha);
+}
+/* typing the short name finds the full one, even when it isn't part of it */
+function trkCustomerAlso(name){
+  var n=cbNorm(name),r=TRK_CUST_DEFAULTS.filter(function(x){return cbNorm(x.customer)===n;})[0];
+  return r&&r.short_name||"";
 }
 function trkAfCountry(customer,info){
   var key=cbKey(customer),saved=trkAfSaved(customer);

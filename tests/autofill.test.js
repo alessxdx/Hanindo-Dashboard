@@ -10,6 +10,7 @@ function load(tracker, sales, defaults) {
   const sb = {
     console, TRK_PROJECTS: tracker || [], TRK_CUST_DEFAULTS: defaults || [], TX: sales || [], PROJECTS: [],
     TRK_OFFICES: ["China", "Indonesia", "Singapore"],
+    trkAlpha: (a, b) => a.localeCompare(b),
     trkComboValues: (f) => (tracker || []).map((p) => p[f]),
     document: { getElementById: () => null, addEventListener() {} },
     localStorage: { getItem: () => null }, window: {},
@@ -18,6 +19,7 @@ function load(tracker, sales, defaults) {
   for (const f of ["config.js", "custbase.js", "autofill.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8"), sb, { filename: f });
   }
+  sb.cbSetShortNames(defaults || []);
   sb.guess = (customer, info) => {
     const country = sb.trkAfCountry(customer, info || "").value;
     const d = sb.trkAfDefaults(customer, country);
@@ -78,4 +80,16 @@ test("saved customer defaults win, and their blanks stay blank", () => {
   assert.deepEqual(sb.guess("PT. Initech"), ["Indonesia", "Indonesia", ""]);
   /* another country picked by hand: that country's office */
   assert.equal(sb.trkAfDefaults("Initech", "Singapore").office, "Singapore");
+});
+
+test("full company names are suggested and stay one customer with the short name", () => {
+  const row = (customer, short_name, country) => ({ customer, short_name, country, office: "Singapore", solution: "Custom" });
+  const sb = load([P("Globex", "Malaysia", "Singapore", "Custom"), P("Hooli", "Singapore", "Singapore", "Custom")], [], [
+    row("Globex Technology Sdn Bhd", "Globex", "Malaysia"), row("Globex New Zealand Limited", "Globex", "New Zealand"), row("Acme Pte Ltd", null, "Singapore"),
+  ]);
+  assert.deepEqual([...sb.trkCustomerNames()], ["Acme Pte Ltd", "Globex New Zealand Limited", "Globex Technology Sdn Bhd", "Hooli"]);
+  assert.equal(sb.cbKey("GLOBEX TECHNOLOGY SDN. BHD."), "globex");
+  assert.deepEqual(sb.guess("Globex New Zealand Limited"), ["New Zealand", "Singapore", "Custom"]);
+  assert.deepEqual(sb.guess("Globex"), ["Malaysia", "Singapore", "Custom"]);
+  assert.equal(sb.trkCustomerAlso("Globex New Zealand Limited"), "Globex");
 });

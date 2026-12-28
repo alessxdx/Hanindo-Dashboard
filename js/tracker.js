@@ -518,6 +518,7 @@ async function trkLoad(force){
   TRK_PROJECTS=res[0].map(dbToTrkP);
   TRK_ENTRIES=res[1].map(dbToTrkE);
   TRK_CUST_DEFAULTS=res[2]||[];
+  cbSetShortNames(TRK_CUST_DEFAULTS);
   TRK_LOADED=true;
   return true;
 }
@@ -1775,7 +1776,8 @@ function trkSuggestInit(inputId,getValues,onPick){
   ddSuggest(document.getElementById(inputId),getValues,onPick);
 }
 function trkInitProjectSuggests(){
-  trkSuggestInit("tp-customer",function(){return trkComboValues("customer");});
+  trkSuggestInit("tp-customer",trkCustomerNames);
+  document.getElementById("tp-customer")._ddAlso=trkCustomerAlso;
   trkSuggestInit("tp-country",function(){return trkComboValues("country");});
   trkSuggestInit("tp-solution",trkSolutionValues);
   var solEl=document.getElementById("tp-solution");

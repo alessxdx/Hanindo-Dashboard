@@ -198,7 +198,8 @@ notify pgrst, 'reload schema';
 -- 9. Add Project defaults per customer ---------------------------------
 -- What Add Project fills in for a known customer; null = leave it blank.
 create table if not exists public.customer_defaults (
-  customer text primary key,
+  customer text primary key,      -- full company name, offered as you type
+  short_name text,                -- the name older records use, if different
   country text,
   office text,                    -- China | Indonesia | Singapore
   solution text,
