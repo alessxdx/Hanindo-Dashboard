@@ -3288,6 +3288,8 @@ ul.od-notes li+li{border-top:var(--row-line)}
 :root{--head:var(--accent-text)}
 .buy-band2 .buy-band2-name,.cb-grp2 .cb-grp2-name,.exp-month>span,.po-list .po-grp2 td:first-child,.po-models .po-grp2 td:first-child,.pr-pl .po-month{color:var(--head);font-size:16px;font-weight:700}
 .po-list .po-grp2 td.num,.po-models .po-grp2 td.num,.cb-grp2 td.cb-c-val,.exp-month b{font-size:15px}
+/* Prices: section headings sit on a light App Colour strip, so they don't read as one more item row */
+.px-list .buy-band2 td{background:var(--accent-soft);padding-top:12px;padding-bottom:12px}
 
 /* Expenses view: department switch, big totals, bar charts, entries by month */
 .exp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
