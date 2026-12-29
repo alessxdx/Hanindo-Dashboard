@@ -625,6 +625,20 @@ function cmpFamily(m){
   }
   return m;
 }
+/* Long registered names shortened in the list; the full name shows on hover and in the opened row */
+const CMP_SHORT={"SITA (PT SITA Information Networking Computing)":"SITA Indonesia (PT SITA)"};
+/* Some records keep the warranty in the model name; it belongs under Terms */
+const CMP_WTY_RE=/\s*-\s*(\d+) years? warranty$/i;
+function cmpModelText(t){return String(t.displayModel||t.model||"").replace(CMP_WTY_RE,"");}
+function cmpTerms(t){
+  const m=CMP_WTY_RE.exec(t.displayModel||t.model||""),w=t.warranty||(m?m[1]+"Y":"");
+  return t.terms.concat(w?w+" warranty":"").filter(Boolean).join(" \xb7 ");
+}
+/* "2025-01-01" reads as "1 Jan 2025", like the other dates */
+function cmpDate(t){
+  const d=dDisplay(t),m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d);
+  return m?+m[3]+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m[2]-1]+" "+m[1]:d||"—";
+}
 /* plain coloured status text (the simple style used across the dashboard) */
 function cmpStatusText(s){
   if(s==="PO")return"<span class='trk-tx trk-tx-won'>PO confirmed</span>";
@@ -667,9 +681,6 @@ function renderModel(){
     :cmpFamily(t.displayModel||t.model)===current;
   const txs=cmpAll.filter(t=>matches(t)&&t.model!=="TK180 Metal Cutter ARINC (ATB) + TK180 Metal Non Cutter ARINC (BTP)").sort((a,b)=>parseDV(b.date)-parseDV(a.date));
   if(srch!==window._cmpLastSearch){expandedRows={};window._cmpLastSearch=srch;}
-  /* the Model column only earns its place when the rows span several variants */
-  const showModel=searching||new Set(txs.map(t=>t.displayModel||t.model)).size>1;
-  const nCols=showModel?8:7;
   /* Same customer and price is one row, even across models (ATB/BTP pairs): the latest one is kept (txs is
      newest first) and the others only show up as extra projects in its detail */
   const uniq=[],seen={};
@@ -678,47 +689,45 @@ function renderModel(){
     if(seen[k]){seen[k].dupes.push(tx);return;}
     seen[k]={tx:tx,dupes:[]};uniq.push(seen[k]);
   });
-  const byCust={};
-  uniq.forEach(u=>{(byCust[u.tx.customer]=byCust[u.tx.customer]||[]).push(u);});
-  const custs=Object.keys(byCust).sort((a,b)=>a.localeCompare(b));
-  let rows="",i=0;
-  custs.forEach(c=>{
-    const list=byCust[c];
-    rows+=`<tr class="buy-band2"><td colspan="${nCols}"><span class="buy-band2-name">${c}</span><span class="buy-band2-n">${list.length} price${list.length!==1?"s":""}</span></td></tr>`;
-    list.forEach(u=>{
-      const tx=u.tx,all=[tx].concat(u.dupes);
-      const margin=tx.bp&&tx.currency==="USD"?(tx.price-tx.bp).toFixed(0):null;
-      const mPct=margin?((margin/tx.price)*100).toFixed(1):null;
-      const projects=[...new Set(all.map(t=>t.project).filter(Boolean))],more=projects.length-1;
-      const mdls=[...new Set(all.map(t=>t.displayModel||t.model))];
-      rows+=`<tr class="trk-row cmp-row${expandedRows[i]?" open":""}" onclick="toggleRow(${i})">
-        <td class="cmp-c-date">${dDisplay(tx)||"—"}</td>
-        ${showModel?`<td class="cmp-c-model">${mdls.map(m=>`<div>${m}</div>`).join("")}</td>`:""}
-        <td class="cmp-c-proj">${tx.project||"—"}${more>0?`<span class="cmp-more">+${more} more</span>`:""}</td>
-        <td class="cmp-c-cty"><span class="cmp-country">${flagImg(tx.country,16)}${tx.country}</span></td>
-        <td class="cmp-c-st">${cmpStatusText(tx.status)}</td>
-        <td class="cmp-c-terms">${tx.terms.join(" \xb7 ")}${tx.warranty?`<div class="cmp-wty">${tx.warranty} warranty</div>`:""}</td>
-        <td class="num cmp-c-price">${tx.price.toLocaleString()} <span class="trk-r-cur">${tx.currency}</span>${cmpUsdLine(tx.price,tx.currency)}</td>
-        <td class="num cmp-c-margin">${margin?`$${margin}<span>${mPct}%</span>`:"<span class='trk-r-none'>—</span>"}</td>
-      </tr><tr class="cmp-detail${expandedRows[i]?" open":""}" id="erow-${i}">
-        <td colspan="${nCols}"><span><b>Project${projects.length>1?"s":""}</b> ${projects.join(", ")||"—"}</span><span><b>Qty</b> ${tx.qty}</span><span><b>PN</b> ${tx.pn||"—"}</span>${tx.notes.length?`<span>${tx.notes.join(" \xb7 ")}</span>`:""}</td>
-      </tr>`;
-      i++;
-    });
-  });
-  const hidden=txs.length-uniq.length;
-  /* price summary for what's on screen, compared in USD so mixed currencies rank fairly */
+  /* one line per price, highest first; compared in USD so mixed currencies rank fairly.
+     A currency with no rate can't be ranked, so it goes last */
   const usd=t=>typeof fxToUSD==="function"?fxToUSD(t.price,t.currency):(t.currency==="USD"?t.price:null);
+  const custCount=new Set(uniq.map(u=>u.tx.customer)).size;
+  const latest=uniq.length?uniq[0].tx:null;
+  uniq.sort((a,b)=>{const x=usd(a.tx),y=usd(b.tx);return x===null?(y===null?0:1):y===null?-1:y-x;});
+  const rows=uniq.map((u,i)=>{
+    const tx=u.tx,all=[tx].concat(u.dupes),v=usd(tx),op=expandedRows[i]?" open":"";
+    const margin=tx.bp&&tx.currency==="USD"?(tx.price-tx.bp).toFixed(0):null;
+    const mPct=margin?((margin/tx.price)*100).toFixed(1):null;
+    const projects=[...new Set(all.map(t=>t.project).filter(Boolean))];
+    const mdls=[...new Set(all.map(t=>cmpModelText(t)))];
+    const more=[["Customer",tx.customer],["Country",tx.country],["Project"+(projects.length>1?"s":""),projects.join(", ")||"—"],
+      ["Qty",tx.qty],["PN",tx.pn||"—"]];
+    if(margin)more.push(["Margin","$"+margin+" ("+mPct+"%)"]);
+    return `<tr class="cmp-row${op}" onclick="toggleRow(${i})">
+        <td class="num cmp-c-usd" title="${fxNote(tx.currency)}">${v===null?"—":fxFormatUSD(v)}</td>
+        <td class="cmp-c-cust" title="${tx.customer}"><span>${flagImg(tx.country,20)}<b>${CMP_SHORT[tx.customer]||tx.customer}</b></span></td>
+        <td class="cmp-c-model">${mdls.join("<br>")}</td>
+        <td class="cmp-c-terms">${cmpTerms(tx)||"<span class='trk-r-none'>—</span>"}</td>
+        <td class="cmp-c-date">${cmpDate(tx)}</td>
+        <td class="cmp-c-st">${cmpStatusText(tx.status)}</td>
+        <td class="num cmp-c-orig${tx.currency==="USD"?" cmp-same":""}">${tx.price.toLocaleString()} ${tx.currency}</td>
+        <td class="num cmp-c-margin">${margin?Math.round(mPct)+"%":"<span class='trk-r-none'>—</span>"}</td>
+      </tr><tr class="cmp-detail${op}" id="erow-${i}">
+        <td colspan="8">${more.map(m=>`<span><b>${m[0]}</b> ${m[1]}</span>`).join("")}${tx.notes.length?`<span>${tx.notes.join(" \xb7 ")}</span>`:""}</td>
+      </tr>`;
+  }).join("");
+  const hidden=txs.length-uniq.length;
+  /* price summary for what's on screen */
   const ranked=uniq.map(u=>u.tx).filter(t=>usd(t)!==null).sort((a,b)=>usd(a)-usd(b));
   const fmt=t=>t?`${t.price.toLocaleString()} <span class="trk-r-cur">${t.currency}</span>${cmpUsdLine(t.price,t.currency)}`:"—";
   const sub=t=>t?`${t.customer}${dDisplay(t)?" \xb7 "+dDisplay(t):""}`:"";
-  const latest=uniq.length?uniq[0].tx:null;
   const stat=(lbl,val,note)=>`<div class="stat"><div class="stat-label">${lbl}</div><div class="stat-value">${val}</div><div class="stat-sub">${note||""}</div></div>`;
   const summary=uniq.length?`<div class="stat-grid cmp-stats">
     ${stat("Lowest price",fmt(ranked[0]),sub(ranked[0]))}
     ${stat("Highest price",fmt(ranked[ranked.length-1]),sub(ranked[ranked.length-1]))}
     ${stat("Latest price",fmt(latest),sub(latest))}
-    ${stat("Customers",custs.length,uniq.length+" price"+(uniq.length!==1?"s":"")+(hidden?" \xb7 "+hidden+" duplicate"+(hidden!==1?"s":"")+" hidden":""))}
+    ${stat("Customers",custCount,uniq.length+" price"+(uniq.length!==1?"s":"")+(hidden?" \xb7 "+hidden+" duplicate"+(hidden!==1?"s":"")+" hidden":""))}
   </div>`:"";
   const famCount=m=>cmpAll.filter(t=>cmpFamily(t.displayModel||t.model)===m).length;
   const menu=uiDropdown({key:"cmp-model",onPick:"cmpPickModel",cur:current,opts:models.map(m=>({value:m,label:m,count:famCount(m)}))});
@@ -728,16 +737,16 @@ function renderModel(){
     </div>
     ${searching?`<div class="trk-search-count">${uniq.length} price${uniq.length!==1?"s":""} across ${new Set(txs.map(t=>t.displayModel||t.model)).size} models match <strong>${srch.replace(/</g,"&lt;")}</strong></div>`:""}
     ${summary}
-    <div class="po-table-wrap cmp-table"><table class="po-table cmp-list cmp-simple">
-    <thead><tr><th>Date</th>${showModel?"<th>Model</th>":""}<th>Project</th><th>Country</th><th>Status</th><th>Terms</th><th class="num">Price</th><th class="num">Margin</th></tr></thead>
-    <tbody>${rows||`<tr><td colspan="${nCols}" class="empty">${searching?"No models match “"+srch.replace(/</g,"&lt;")+"”.":"No data."}</td></tr>`}</tbody>
+    <div class="po-table-wrap cmp-table"><table class="po-table cmp-list">
+    <thead><tr><th class="num">Price in USD</th><th>Customer</th><th>Model</th><th>Terms</th><th>Date</th><th>Status</th><th class="num">Original price</th><th class="num">Margin</th></tr></thead>
+    <tbody>${rows||`<tr><td colspan="8" class="empty">${searching?"No models match “"+srch.replace(/</g,"&lt;")+"”.":"No data."}</td></tr>`}</tbody>
   </table></div>`;
   /* the whole tab re-renders on each keystroke, so put the caret back */
   if(srchEl&&document.activeElement===document.body){const inp=document.getElementById("model-search");inp.focus();inp.setSelectionRange(srch.length,srch.length);}
 }
 /* picking a model clears the search, which would otherwise override it */
 function cmpPickModel(m){
-  window._cmpModel=m;window._cmpSearch="";
+  window._cmpModel=m;window._cmpSearch="";expandedRows={};
   const el=document.getElementById("model-search");if(el)el.value="";
   renderModel();
 }

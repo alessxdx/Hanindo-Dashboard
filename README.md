@@ -13,7 +13,7 @@ Live site: https://alessxdx.github.io/Hanindo-Dashboard/ (sign-in required)
 | Customer Base | Customers and the printers/projects sold to each |
 | Purchase Orders | POs to CUSTOM and other suppliers per office (Indonesia, Shanghai, Singapore), plus the Fire Fighting and Automotive sections. POs are imported from PDF |
 | Pricing Calculator | Selling prices from buying prices, using editable markup rules |
-| Model Comparison | Side-by-side printer specs |
+| Model Comparison | What each customer paid or was quoted for a model: one line per price, highest in USD first, with terms, status and margin |
 | Prices | Buying prices and spare parts, CUSTOM or Automotive |
 | Notes | Free notes with categories, follow-up dates and files, plus the Expenses tab. The POSIVA updates category opens with a Summary (js/ntsum.js) of the money lines and what has been done, rebuilt from its notes so it is always current. Posiva notes and expenses live only in the sidebar's Posiva section; a Posiva update with an amount has an Add to expenses button |
 
