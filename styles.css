@@ -4269,11 +4269,12 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .cmp-list th:first-child,.cmp-list td:first-child{padding-left:20px}
 .cmp-list th:last-child,.cmp-list td:last-child{padding-right:20px}
 .cmp-list .cmp-row{cursor:pointer}
-.cmp-list .cmp-row:hover td,.cmp-list .cmp-row.open td{background:var(--bg-hover)}
+.cmp-list .cmp-row:hover td{background:var(--bg-hover)}
+.cmp-list .cmp-row.open td{background:var(--accent-soft);border-bottom:0;color:var(--text-strong)}
+.cmp-list .cmp-row.open td:first-child,.cmp-list .cmp-detail td{box-shadow:inset 4px 0 0 var(--accent)}
 .cmp-list .cmp-c-usd{font-size:16px;font-weight:700;color:var(--text-strong);white-space:nowrap;font-variant-numeric:tabular-nums}
 .cmp-c-cust>span{display:flex;align-items:center;gap:10px}
 .cmp-c-cust b{font-weight:600;color:var(--text-strong)}
-.cmp-list .cmp-c-terms,.cmp-list .cmp-c-date,.cmp-list .cmp-c-orig{color:var(--text-muted)}
 .cmp-c-terms,.cmp-c-date,.cmp-c-st,.cmp-c-orig,.cmp-c-margin{white-space:nowrap}
 /* a small mark before each status, a different shape per kind so it never relies on colour */
 .cmp-c-st .trk-tx{display:inline-flex;align-items:center;gap:8px;font-size:13px}
@@ -4282,9 +4283,25 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .cmp-c-st .trk-tx-lost::before{border-radius:2px;transform:rotate(45deg) scale(.85)}
 .cmp-list .cmp-detail{display:none}
 .cmp-list .cmp-detail.open{display:table-row}
-.cmp-list .cmp-detail td{background:var(--bg-soft);font-size:12.5px;padding:11px 20px 13px}
-.cmp-detail td span{display:inline-block;margin-right:20px}
-.cmp-detail td b{font-weight:600;color:var(--text-muted);margin-right:4px}
+.cmp-list .cmp-detail td{background:var(--accent-soft);padding:4px 20px 18px}
+/* opened row: a strip in the App Colour holding two white boxes, facts on the
+   left and notes on the right, one per line in near-black text */
+/* width:0 + min-width:100% keeps an opened row from shifting the table columns */
+.cmp-d{width:0;min-width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;font-size:14px;line-height:1.5}
+.cmp-d dl,.cmp-d-notes{margin:0;padding:10px 20px;background:var(--bg-stat);border:1px solid var(--border-strong);border-radius:12px;align-self:start}
+.cmp-d dl{display:grid;grid-template-columns:116px minmax(0,1fr)}
+.cmp-d dt,.cmp-d dd{margin:0;padding:6px 0}
+.cmp-d dt{color:var(--text);font-weight:500}
+.cmp-d dd{color:var(--text-strong);font-weight:700;overflow-wrap:anywhere}
+.cmp-d-order{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px}
+.cmp-d-order+.cmp-d-order{margin-top:10px}
+.cmp-d-order b{font-weight:700}
+.cmp-d-order span{font-weight:600}
+.cmp-d-order small{display:block;font-size:13px;font-weight:500;color:var(--text)}
+.cmp-d-notes h4{margin:0;padding:6px 0;font-size:14px;font-weight:700;color:var(--accent-text)}
+.cmp-d-notes ul{margin:0;padding:0;list-style:none;color:var(--text-strong);font-weight:500}
+.cmp-d-notes li{padding:6px 0;overflow-wrap:anywhere}
+.cmp-d-notes b{font-weight:700;margin-right:4px}
 /* cards when the columns no longer fit beside the sidebar */
 @media (max-width:1330px){
   .cmp-list,.cmp-list tbody{display:block}
@@ -4292,7 +4309,8 @@ font[size="7"]{font-size:2em;line-height:1.3}
   /* customer and USD price on top, then model, terms, and date with status */
   .cmp-list .cmp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:13px 16px;border-bottom:1px solid var(--border)}
   .cmp-list .cmp-row td,.cmp-list .cmp-row td:first-child,.cmp-list .cmp-row td:last-child{padding:0;border:none}
-  .cmp-list .cmp-row:hover td,.cmp-list .cmp-row.open td{background:none}
+  .cmp-list .cmp-row td,.cmp-list .cmp-row:hover td,.cmp-list .cmp-row.open td,.cmp-list .cmp-row.open td:first-child{background:none;box-shadow:none}
+  .cmp-list .cmp-row.open{background:var(--accent-soft);border-bottom:0;box-shadow:inset 4px 0 0 var(--accent)}
   .cmp-row .cmp-c-cust{grid-column:1/3;grid-row:1}
   .cmp-row .cmp-c-usd{grid-column:3;grid-row:1}
   .cmp-row .cmp-c-model{grid-column:1/3;grid-row:2}
@@ -4306,5 +4324,6 @@ font[size="7"]{font-size:2em;line-height:1.3}
   .cmp-row .cmp-c-margin{color:var(--text-muted)}
   .cmp-row .cmp-c-margin::before{content:"Margin "}
   .cmp-list .cmp-detail.open,.cmp-list .cmp-detail td{display:block}
-  .cmp-list .cmp-detail td{padding:11px 16px 13px}
+  .cmp-list .cmp-detail td{padding:2px 12px 14px 16px}
 }
+@media (max-width:760px){.cmp-d{grid-template-columns:minmax(0,1fr)}.cmp-d .cmp-d-wide{grid-column:1/-1}}
