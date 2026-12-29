@@ -634,6 +634,35 @@ function cmpTerms(t){
   const m=CMP_WTY_RE.exec(t.displayModel||t.model||""),w=t.warranty||(m?m[1]+"Y":"");
   return t.terms.concat(w?w+" warranty":"").filter(Boolean).join(" \xb7 ");
 }
+/* What opens under a price: facts on the left (one per line), notes on the right.
+   all = every record at this price, latest first. Records that differ only in
+   quantity are added up, so T4 23 + T5 74 reads as 97 units. */
+function cmpDetail(tx,all,margin,mPct){
+  const units=n=>n.toLocaleString()+" unit"+(n===1?"":"s"),many=k=>new Set(all.map(k)).size>1;
+  const showModel=many(cmpModelText),showStatus=many(t=>t.status),lines=[],byKey={};
+  all.forEach(t=>{
+    const k=[t.project,cmpDate(t),t.status].join("|"),n=parseInt(t.qty,10)||0,m=cmpModelText(t);
+    if(!byKey[k])lines.push(byKey[k]={t:t,n:0,by:{}});
+    byKey[k].n+=n;byKey[k].by[m]=(byKey[k].by[m]||0)+n;
+  });
+  /* "27 ATB + 31 BTP" when one order mixes models */
+  const mix=by=>Object.keys(by).map(m=>by[m].toLocaleString()+" "+trkEsc((/\b(ATB|BTP)\b/.exec(m)||[m])[0])).join(" + ");
+  const total=lines.reduce((s,l)=>s+l.n,0),facts=[];
+  if(lines.length>1)facts.push([lines.every(l=>l.t.status==="PO")?"Orders":"Projects",lines.map(l=>`<div class="cmp-d-order"><b>${units(l.n)}</b><span>${trkEsc(l.t.project||"—")}<small>${
+    [cmpDate(l.t),showModel?mix(l.by):"",showStatus?cmpStatusText(l.t.status):""].filter(Boolean).join(" \xb7 ")}</small></span></div>`).join("")]);
+  else facts.push(["Project",trkEsc(tx.project||"—")]);
+  /* a quotation and an order at the same price don't add up to anything */
+  if(total&&!showStatus)facts.push([lines.length>1?"Total":"Quantity",units(total)+(lines.length===1&&showModel?" ("+mix(lines[0].by)+")":"")]);
+  if(tx.pn)facts.push(["Part number",trkEsc(tx.pn)]);
+  if(margin)facts.push(["Margin","$"+Number(margin).toLocaleString()+" per unit ("+mPct+"%)"]);
+  facts.push(["Country",trkEsc(tx.country||"—")]);
+  if(CMP_SHORT[tx.customer])facts.push(["Full name",trkEsc(tx.customer)]);
+  /* "Quotation Ref: 003/..." gets its label picked out */
+  const note=n=>{const m=/^([A-Z][\w ]{3,24}): (.+)$/.exec(n);return m?`<b>${trkEsc(m[1])}</b> ${trkEsc(m[2])}`:trkEsc(n);};
+  const notes=tx.notes.filter(Boolean),older=many(t=>t.notes.join("|"));
+  return `<div class="cmp-d"><dl>${facts.map((f,i)=>{const c=i===0&&lines.length>1?" class='cmp-d-wide'":"";return `<dt${c}>${f[0]}</dt><dd${c}>${f[1]}</dd>`;}).join("")}</dl>${
+    notes.length?`<div class="cmp-d-notes"><h4>${older?"Latest notes":"Notes"}</h4><ul>${notes.map(n=>`<li>${note(n)}</li>`).join("")}</ul></div>`:""}</div>`;
+}
 /* "2025-01-01" reads as "1 Jan 2025", like the other dates */
 function cmpDate(t){
   const d=dDisplay(t),m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(d);
@@ -699,11 +728,7 @@ function renderModel(){
     const tx=u.tx,all=[tx].concat(u.dupes),v=usd(tx),op=expandedRows[i]?" open":"";
     const margin=tx.bp&&tx.currency==="USD"?(tx.price-tx.bp).toFixed(0):null;
     const mPct=margin?((margin/tx.price)*100).toFixed(1):null;
-    const projects=[...new Set(all.map(t=>t.project).filter(Boolean))];
     const mdls=[...new Set(all.map(t=>cmpModelText(t)))];
-    const more=[["Customer",tx.customer],["Country",tx.country],["Project"+(projects.length>1?"s":""),projects.join(", ")||"—"],
-      ["Qty",tx.qty],["PN",tx.pn||"—"]];
-    if(margin)more.push(["Margin","$"+margin+" ("+mPct+"%)"]);
     return `<tr class="cmp-row${op}" onclick="toggleRow(${i})">
         <td class="num cmp-c-usd" title="${fxNote(tx.currency)}">${v===null?"—":fxFormatUSD(v)}</td>
         <td class="cmp-c-cust" title="${tx.customer}"><span>${flagImg(tx.country,20)}<b>${CMP_SHORT[tx.customer]||tx.customer}</b></span></td>
@@ -714,7 +739,7 @@ function renderModel(){
         <td class="num cmp-c-orig${tx.currency==="USD"?" cmp-same":""}">${tx.price.toLocaleString()} ${tx.currency}</td>
         <td class="num cmp-c-margin">${margin?Math.round(mPct)+"%":"<span class='trk-r-none'>—</span>"}</td>
       </tr><tr class="cmp-detail${op}" id="erow-${i}">
-        <td colspan="8">${more.map(m=>`<span><b>${m[0]}</b> ${m[1]}</span>`).join("")}${tx.notes.length?`<span>${tx.notes.join(" \xb7 ")}</span>`:""}</td>
+        <td colspan="8">${cmpDetail(tx,all,margin,mPct)}</td>
       </tr>`;
   }).join("");
   const hidden=txs.length-uniq.length;

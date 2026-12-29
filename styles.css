@@ -4282,9 +4282,23 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .cmp-c-st .trk-tx-lost::before{border-radius:2px;transform:rotate(45deg) scale(.85)}
 .cmp-list .cmp-detail{display:none}
 .cmp-list .cmp-detail.open{display:table-row}
-.cmp-list .cmp-detail td{background:var(--bg-soft);font-size:12.5px;padding:11px 20px 13px}
-.cmp-detail td span{display:inline-block;margin-right:20px}
-.cmp-detail td b{font-weight:600;color:var(--text-muted);margin-right:4px}
+.cmp-list .cmp-detail td{background:var(--bg-soft);padding:18px 24px 20px}
+/* opened row: facts on the left, notes on the right, one per line */
+/* width:0 + min-width:100% keeps an opened row from shifting the table columns */
+.cmp-d{width:0;min-width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 48px;font-size:13.5px;line-height:1.5}
+.cmp-d dl{display:grid;grid-template-columns:100px minmax(0,1fr);gap:9px 16px;margin:0;align-content:start}
+.cmp-d dt{color:var(--text-muted)}
+.cmp-d dd{margin:0;color:var(--text-strong);font-weight:600;overflow-wrap:anywhere}
+.cmp-d-order{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px}
+.cmp-d-order+.cmp-d-order{margin-top:8px}
+.cmp-d-order b{font-weight:600}
+.cmp-d-order span{font-weight:500}
+.cmp-d-order small{display:block;font-size:12.5px;font-weight:400;color:var(--text-muted)}
+.cmp-d-notes h4{margin:0 0 9px;font-size:13.5px;font-weight:400;color:var(--text-muted)}
+.cmp-d-notes ul{margin:0;padding:0;list-style:none;color:var(--text)}
+.cmp-d-notes li{overflow-wrap:anywhere}
+.cmp-d-notes li+li{margin-top:7px}
+.cmp-d-notes b{font-weight:600;color:var(--text-strong);margin-right:4px}
 /* cards when the columns no longer fit beside the sidebar */
 @media (max-width:1330px){
   .cmp-list,.cmp-list tbody{display:block}
@@ -4306,5 +4320,6 @@ font[size="7"]{font-size:2em;line-height:1.3}
   .cmp-row .cmp-c-margin{color:var(--text-muted)}
   .cmp-row .cmp-c-margin::before{content:"Margin "}
   .cmp-list .cmp-detail.open,.cmp-list .cmp-detail td{display:block}
-  .cmp-list .cmp-detail td{padding:11px 16px 13px}
+  .cmp-list .cmp-detail td{padding:15px 16px 17px}
 }
+@media (max-width:760px){.cmp-d{grid-template-columns:minmax(0,1fr)}.cmp-d .cmp-d-wide{grid-column:1/-1}}
