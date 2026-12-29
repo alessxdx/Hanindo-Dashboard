@@ -631,6 +631,12 @@ function cmpStatusText(s){
   if(s==="Quotation")return"<span class='trk-tx trk-tx-quoted'>Quotation</span>";
   return"<span class='trk-tx trk-tx-lost'>Lost quote</span>";
 }
+/* USD equivalent on its own line under a price; nothing for USD prices.
+   Uses today's rate, which shows on hover. */
+function cmpUsdLine(price,cur){
+  const t=typeof fxUsdText==="function"?fxUsdText(price,cur):"";
+  return t?`<div class="cmp-usd" title="${fxNote(cur)}">${t}</div>`:"";
+}
 function renderModel(){
   pgHideStats(); /* the customer summary boxes don't describe this page */
   /* Comparable rows come from both tables: a flat transaction is one row, and
@@ -692,7 +698,7 @@ function renderModel(){
         <td class="cmp-c-cty"><span class="cmp-country">${flagImg(tx.country,16)}${tx.country}</span></td>
         <td class="cmp-c-st">${cmpStatusText(tx.status)}</td>
         <td class="cmp-c-terms">${tx.terms.join(" \xb7 ")}${tx.warranty?`<div class="cmp-wty">${tx.warranty} warranty</div>`:""}</td>
-        <td class="num cmp-c-price">${tx.price.toLocaleString()} <span class="trk-r-cur">${tx.currency}</span></td>
+        <td class="num cmp-c-price">${tx.price.toLocaleString()} <span class="trk-r-cur">${tx.currency}</span>${cmpUsdLine(tx.price,tx.currency)}</td>
         <td class="num cmp-c-margin">${margin?`$${margin}<span>${mPct}%</span>`:"<span class='trk-r-none'>—</span>"}</td>
       </tr><tr class="cmp-detail${expandedRows[i]?" open":""}" id="erow-${i}">
         <td colspan="${nCols}"><span><b>Project${projects.length>1?"s":""}</b> ${projects.join(", ")||"—"}</span><span><b>Qty</b> ${tx.qty}</span><span><b>PN</b> ${tx.pn||"—"}</span>${tx.notes.length?`<span>${tx.notes.join(" \xb7 ")}</span>`:""}</td>
@@ -704,7 +710,7 @@ function renderModel(){
   /* price summary for what's on screen, compared in USD so mixed currencies rank fairly */
   const usd=t=>typeof fxToUSD==="function"?fxToUSD(t.price,t.currency):(t.currency==="USD"?t.price:null);
   const ranked=uniq.map(u=>u.tx).filter(t=>usd(t)!==null).sort((a,b)=>usd(a)-usd(b));
-  const fmt=t=>t?`${t.price.toLocaleString()} <span class="trk-r-cur">${t.currency}</span>`:"—";
+  const fmt=t=>t?`${t.price.toLocaleString()} <span class="trk-r-cur">${t.currency}</span>${cmpUsdLine(t.price,t.currency)}`:"—";
   const sub=t=>t?`${t.customer}${dDisplay(t)?" \xb7 "+dDisplay(t):""}`:"";
   const latest=uniq.length?uniq[0].tx:null;
   const stat=(lbl,val,note)=>`<div class="stat"><div class="stat-label">${lbl}</div><div class="stat-value">${val}</div><div class="stat-sub">${note||""}</div></div>`;
