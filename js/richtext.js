@@ -191,7 +191,6 @@ function richHang(ed){
   var li=[];
   [].forEach.call(ed.children,function(d){
     var x=d.textContent,m=LIST_RE.exec(x),w=0,at=0,ind=/^[  	]*/.exec(x)[0],lv=Math.ceil(ind.replace(/	/g,"    ").length/4);
-    if(m&&!m[3])m=null;
     var n=m?m[1].length+m[2].length+1:x.trim()?ind.length:0;
     if(n){
       var p=richPoint(d,n),r=document.createRange();
