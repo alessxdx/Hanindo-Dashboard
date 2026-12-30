@@ -219,20 +219,36 @@ async function sbSaveProject(){
 
   showLoad(PJ_EDIT_ID?"Updating project...":"Saving project...");
   try{
-    var projId=PJ_EDIT_ID;
-    if(PJ_EDIT_ID){
-      var r=await fetch(SB_URL+"/rest/v1/projects?id=eq."+PJ_EDIT_ID,{method:"PATCH",headers:sbH(),body:JSON.stringify(projectToDb(header))});
-      if(!r.ok)throw new Error("project update failed (HTTP "+r.status+")");
-      var rd=await fetch(SB_URL+"/rest/v1/line_items?project_id=eq."+PJ_EDIT_ID,{method:"DELETE",headers:sbH()});
-      if(!rd.ok)throw new Error("line item replace failed (HTTP "+rd.status+")");
-    }else{
+    var projId=PJ_EDIT_ID,isNew=!PJ_EDIT_ID;
+    if(isNew){
       var ri=await sbInsert("projects",projectToDb(header));
       if(!ri||!ri[0])throw new Error("project insert failed");
       projId=ri[0].id;
     }
+    /* New items go in first, all in one request; the old ones are removed
+       only after that worked, so a failed save never loses items. */
     var liPayload=rows.map(function(li,i){return liToDb(li,projId,i*10);});
-    var rl=await fetch(SB_URL+"/rest/v1/line_items",{method:"POST",headers:sbH(),body:JSON.stringify(liPayload)});
-    if(!rl.ok)throw new Error("line item insert failed (HTTP "+rl.status+")");
+    var newIds=[];
+    if(liPayload.length){
+      var rl=null;
+      try{rl=await fetch(SB_URL+"/rest/v1/line_items",{method:"POST",headers:sbH(),body:JSON.stringify(liPayload)});}catch(e){}
+      if(!rl||!rl.ok){
+        if(isNew)await sbDelete("projects",projId);
+        throw new Error("line items not saved ("+(rl?"HTTP "+rl.status:"no connection")+"), nothing was changed");
+      }
+      newIds=(await rl.json()).map(function(x){return x.id;});
+    }
+    if(!isNew){
+      var r=null;
+      try{r=await fetch(SB_URL+"/rest/v1/projects?id=eq."+PJ_EDIT_ID,{method:"PATCH",headers:sbH(),body:JSON.stringify(projectToDb(header))});}catch(e){}
+      if(!r||!r.ok){
+        if(newIds.length)try{await fetch(SB_URL+"/rest/v1/line_items?id=in.("+newIds.join(",")+")",{method:"DELETE",headers:sbH()});}catch(e){}
+        throw new Error("project update failed ("+(r?"HTTP "+r.status:"no connection")+"), nothing was changed");
+      }
+      var rd=null;
+      try{rd=await fetch(SB_URL+"/rest/v1/line_items?project_id=eq."+PJ_EDIT_ID+(newIds.length?"&id=not.in.("+newIds.join(",")+")":""),{method:"DELETE",headers:sbH()});}catch(e){}
+      if(!rd||!rd.ok)alert("The project was saved, but its old items couldn't be removed, so some may show twice. Reload the page and check it.");
+    }
     await pjReloadFromDB();
   }catch(err){
     console.error(err);

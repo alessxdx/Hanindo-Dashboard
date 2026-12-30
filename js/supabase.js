@@ -1,9 +1,54 @@
 const SB_URL="https://mtuteycxdhlqpdupqolb.supabase.co";
 const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10dXRleWN4ZGhscXBkdXBxb2xiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3NDY4NDAsImV4cCI6MjA5MjMyMjg0MH0.LTP6V7jECT3ArHiiUPIi1yf_38Rpdl0JhFAatHte22M";
 function sbH(){return{"apikey":SB_KEY,"Authorization":"Bearer "+sbToken(),"Content-Type":"application/json","Prefer":"return=representation"};}
-async function sbGet(t){var r=await fetch(SB_URL+"/rest/v1/"+t+"?select=*&order=created_at.asc",{headers:sbH()});return r.ok?r.json():null;}
-async function sbInsert(t,row){var r=await fetch(SB_URL+"/rest/v1/"+t,{method:"POST",headers:sbH(),body:JSON.stringify(row)});return r.ok?r.json():null;}
-async function sbDelete(t,id){return (await fetch(SB_URL+"/rest/v1/"+t+"?id=eq."+id,{method:"DELETE",headers:sbH()})).ok;}
+/* Every row of a table. Supabase sends at most 1,000 rows per request, so
+   ask page by page until a short page comes back. The id after the sort
+   column keeps the order fixed, so no row is skipped or sent twice
+   between pages. {status, rows}: rows is null when the request failed. */
+var SB_PAGE=1000;
+async function sbFetchAll(t,order){
+  var out=[];
+  for(var from=0;;from+=SB_PAGE){
+    var r;
+    try{r=await fetch(SB_URL+"/rest/v1/"+t+"?select=*&order="+(order||"created_at.asc")+",id.asc&limit="+SB_PAGE+"&offset="+from,{headers:sbH()});}
+    catch(e){return {status:0,rows:null};}
+    if(!r.ok)return {status:r.status,rows:null};
+    var rows=await r.json();
+    if(!Array.isArray(rows))return {status:r.status,rows:null};
+    out=out.concat(rows);
+    if(rows.length<SB_PAGE)return {status:r.status,rows:out};
+  }
+}
+async function sbGet(t){return (await sbFetchAll(t)).rows;}
+async function sbInsert(t,row){
+  try{var r=await fetch(SB_URL+"/rest/v1/"+t,{method:"POST",headers:sbH(),body:JSON.stringify(row)});return r.ok?r.json():null;}
+  catch(e){return null;}
+}
+async function sbDelete(t,id){
+  try{return (await fetch(SB_URL+"/rest/v1/"+t+"?id=eq."+id,{method:"DELETE",headers:sbH()})).ok;}
+  catch(e){return false;}
+}
+/* Change one row and make sure the database took it: throws with a
+   plain reason (no connection, signed out, row gone) so the caller can
+   say "not saved" instead of showing a change that was never stored. */
+async function sbPatch(t,id,body){
+  var r;
+  try{r=await fetch(SB_URL+"/rest/v1/"+t+"?id=eq."+id,{method:"PATCH",headers:sbH(),body:JSON.stringify(body)});}
+  catch(e){throw new Error("no connection to the database");}
+  if(!r.ok){
+    if(r.status===401)throw new Error("you're signed out");
+    var d="";try{d=(await r.text()).slice(0,200);}catch(e){}
+    throw new Error("HTTP "+r.status+(d?" — "+d:""));
+  }
+  var rows=null;try{rows=await r.json();}catch(e){}
+  if(Array.isArray(rows)&&!rows.length)throw new Error("it isn't in the database any more (deleted on another device?) — reload the page");
+  return rows;
+}
+/* the one message for an edit that didn't reach the database */
+function sbNotSaved(err,what){
+  hideLoad();
+  alert((what||"Your change")+" was NOT saved: "+(err&&err.message?err.message:err)+"\nNothing was changed. Please try again.");
+}
 /* Attachments: array of {name,url}. Legacy rows saved before multi-PDF
    support only have pdf_url — fall back to it when attachments is null,
    recovering the original filename from the storage path. */
@@ -217,7 +262,7 @@ async function sbDeleteTx(){
   if(!confirm("Delete this entry permanently?"))return;
   var tx=TX[idx];
   showLoad("Deleting...");
-  if(tx&&tx._id)await sbDelete("transactions",tx._id);
+  if(tx&&tx._id&&!(await sbDelete("transactions",tx._id))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   TX.splice(idx,1);
   hideLoad();
   closeModal("modal-tx");
@@ -244,7 +289,8 @@ async function sbUpdateTx(idx){
   updated.attachments=TX_ATT.slice();
   showLoad("Updating...");
   if(tx._id){
-    await fetch(SB_URL+"/rest/v1/transactions?id=eq."+tx._id,{method:"PATCH",headers:sbH(),body:JSON.stringify(txToDb(updated))});
+    try{await sbPatch("transactions",tx._id,txToDb(updated));}
+    catch(err){sbNotSaved(err,"The entry");return;}
   }
   TX[idx]=updated;
   hideLoad();
@@ -262,7 +308,9 @@ async function sbSaveTx(){
   try{await sbUploadAttachments("f-pdf",TX_ATT);}catch(err){hideLoad();alert("PDF upload failed: "+err.message+"\nEntry was not saved — please try again.");return;}
   nt.attachments=TX_ATT.slice();
   showLoad("Saving...");
-  var r=await sbInsert("transactions",txToDb(nt));if(r&&r[0])nt._id=r[0].id;
+  var r=await sbInsert("transactions",txToDb(nt));
+  if(!r||!r[0]){sbNotSaved("couldn't reach the database","The entry");return;}
+  nt._id=r[0].id;
   TX.push(nt);hideLoad();closeModal("modal-tx");
   document.getElementById("modal-tx").querySelectorAll("input,textarea").forEach(function(el){el.value="";});
   refreshFilterOptions();renderStats();renderContent();
@@ -271,7 +319,9 @@ async function sbSaveBuying(){
   var model=document.getElementById("b-model").value.trim(),price=parseFloat(document.getElementById("b-price").value);
   if(!model||isNaN(price)){alert("Please fill in Model and Price.");return;}
   var grpVal=document.getElementById("b-group")?document.getElementById("b-group").value.trim():"";var nb={model:model,pn:document.getElementById("b-pn").value.trim(),price:price,currency:document.getElementById("b-currency").value,group:grpVal||null,specialPrice:parseFloat(document.getElementById("b-special-price").value)||undefined,specialCustomer:document.getElementById("b-special-customer").value.trim()};
-  showLoad("Saving...");var r=await sbInsert("buying_prices",bToDb(nb));if(r&&r[0])nb._id=r[0].id;
+  showLoad("Saving...");var r=await sbInsert("buying_prices",bToDb(nb));
+  if(!r||!r[0]){sbNotSaved("couldn't reach the database","The price");return;}
+  nb._id=r[0].id;
   BUYING.push(nb);hideLoad();closeBuyingModal();renderContent();
 }
 async function sbSaveOther(){
@@ -280,12 +330,14 @@ async function sbSaveOther(){
   var no={date:document.getElementById("o-date").value.trim(),desc:desc,value:value,sub:document.getElementById("o-sub").value.trim(),cat:ntCatClean(document.getElementById("o-cat").value),fu:document.getElementById("o-fu").value||""};
   showLoad("Saving...");
   try{no.atts=await ntUploadFiles(NT_OFILES);}catch(e){hideLoad();alert(e.message+". Nothing was saved.");return;}
-  var r=await sbInsert("others",oToDb(no));if(r&&r[0])no._id=r[0].id;
+  var r=await sbInsert("others",oToDb(no));
+  if(!r||!r[0]){sbNotSaved("couldn't reach the database","The note");return;}
+  no._id=r[0].id;
   OTHERS.push(no);hideLoad();closeOtherModal();renderContent();
 }
 async function sbDeleteBuying(i){
   if(!confirm("Remove this buying price entry?"))return;
-  var item=BUYING[i];if(item&&item._id)await sbDelete("buying_prices",item._id);
+  var item=BUYING[i];if(item&&item._id&&!(await sbDelete("buying_prices",item._id))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   BUYING.splice(i,1);renderContent();
 }
 
@@ -345,7 +397,8 @@ function editBuying(i){
     var updated={model:model,pn:document.getElementById("b-pn").value.trim(),price:price,currency:document.getElementById("b-currency").value,group:grpVal||null,specialPrice:spVal?parseFloat(spVal):undefined,specialCustomer:document.getElementById("b-special-customer").value.trim()||undefined,_id:b._id};
     showLoad("Updating...");
     if(b._id){
-      await fetch(SB_URL+"/rest/v1/buying_prices?id=eq."+b._id,{method:"PATCH",headers:sbH(),body:JSON.stringify(bToDb(updated))});
+      try{await sbPatch("buying_prices",b._id,bToDb(updated));}
+      catch(err){sbNotSaved(err,"The price");return;}
     }
     BUYING[i]=updated;
     hideLoad();
@@ -372,7 +425,7 @@ async function sbDeleteBuyingFromModal(){
   if(!confirm("Delete this buying price entry permanently?"))return;
   var item=BUYING[i];
   showLoad("Deleting...");
-  if(item&&item._id)await sbDelete("buying_prices",item._id);
+  if(item&&item._id&&!(await sbDelete("buying_prices",item._id))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   BUYING.splice(i,1);
   hideLoad();
   closeBuyingModal();
@@ -402,7 +455,8 @@ function editOther(i){
       var body=oToDb(updated);
       /* sent even when empty, so a removed file is removed */
       if(OTHERS_HAS_ATT)body.attachments=updated.atts;
-      await fetch(SB_URL+"/rest/v1/others?id=eq."+o._id,{method:"PATCH",headers:sbH(),body:JSON.stringify(body)});
+      try{await sbPatch("others",o._id,body);}
+      catch(err){sbNotSaved(err,"The note");return;}
     }
     OTHERS[i]=updated;
     hideLoad();
@@ -429,10 +483,10 @@ async function deleteOtherFromModal(){
   if(!confirm("Delete this note permanently?"))return;
   var item=OTHERS[i];
   showLoad("Deleting...");
-  if(item&&item._id)await sbDelete("others",item._id);
+  if(item&&item._id&&!(await sbDelete("others",item._id))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}
   OTHERS.splice(i,1);
   hideLoad();
   closeOtherModal();
   renderContent();
 }
-function deleteOther(i){if(!confirm("Remove this note?"))return;var item=OTHERS[i];if(item&&item._id){fetch(SB_URL+"/rest/v1/others?id=eq."+item._id,{method:"DELETE",headers:sbH()});}OTHERS.splice(i,1);renderContent();}
+async function deleteOther(i){if(!confirm("Remove this note?"))return;var item=OTHERS[i];if(item&&item._id&&!(await sbDelete("others",item._id))){hideLoad();alert("Couldn't delete it: no answer from the database (connection or sign-in). Nothing was changed.");return;}OTHERS.splice(i,1);renderContent();}
