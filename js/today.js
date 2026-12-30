@@ -33,14 +33,22 @@ function tdParseDate(s){
 }
 
 /* payment terms in days, read from the invoice entry or the project's
-   description ("Payment terms: 30 days after invoice", "Net 45") */
+   description ("Payment terms: 30 days after invoice", "Net 45").
+   "2 days before delivery" doesn't count from the invoice, so it is skipped. */
 function tdTerms(texts){
   for(var i=0;i<texts.length;i++){
     var t=String(texts[i]||""),m;
-    if((m=t.match(/payment\s*terms?[^.\n]*?(\d{1,3})\s*days?/i))||(m=t.match(/(\d{1,3})\s*days?\s*(?:after|from|of|upon)[^.\n]*invoice/i))||(m=t.match(/\bnet\s*(\d{1,3})\b/i)))
+    if((m=t.match(/payment\s*terms?[^.\n]*?(\d{1,3})\s*days?\b(?!\s*(?:before|prior))/i))||(m=t.match(/(\d{1,3})\s*days?\s*(?:after|from|of|upon)[^.\n]*invoice/i))||(m=t.match(/\bnet\s*(\d{1,3})\b/i)))
       return {days:+m[1],assumed:false};
   }
   return {days:TD_DEFAULT_TERMS,assumed:true};
+}
+
+/* the invoice is only for the down payment and that has been paid: whatever is
+   left hasn't been invoiced yet, so it can't be due from this invoice */
+function tdDpSettled(inv,ents){
+  return !!inv&&/\bDP\b|down\s*-?payment/i.test(inv.title||"")&&
+    ents.some(function(e){return e.type==="Payment received"&&e.date>=inv.date&&(!inv.poId||!e.poId||e.poId===inv.poId);});
 }
 
 /* won projects not fully paid, each with its invoice/due dates */
@@ -70,8 +78,8 @@ function tdPoOwed(p,ents,today){
     if(!of[k]||e.date>of[k].date)of[k]=e;
   });
   return L.filter(function(x){return x.left>0;}).map(function(x){
-    var inv=of[x.e._id];
-    return tdOwedState({p:p,poName:names[x.e._id],inv:inv?inv.date:"",po:x.e.date||"",
+    var inv=of[x.e._id],dp=tdDpSettled(inv,ents);
+    return tdOwedState({p:p,poName:names[x.e._id],inv:inv&&!dp?inv.date:"",dpPaid:dp,po:x.e.date||"",
       terms:tdTerms([inv?(inv.title||"")+" "+fmtNoSize(inv.details):"",fmtNoSize(p.notes)]),
       total:x.value,paid:x.paid,cur:p.currency||"USD",partial:x.paid>0},today);
   });
@@ -84,7 +92,8 @@ function tdOwedWhole(p,ents,today){
   /* payments recorded with an amount reduce what is left */
   var paid=ents.filter(function(e){return e.type==="Payment received"&&e.amount!==null&&e.amount!==undefined;})
     .reduce(function(n,e){return n+Number(e.amount);},0);
-  var r={p:p,inv:inv?inv.date:"",po:po?po.date:"",terms:terms,total:p.estValue,paid:paid,cur:p.currency||"USD",partial:p.payment==="Partially paid"||paid>0};
+  var dp=tdDpSettled(inv,ents);
+  var r={p:p,inv:inv&&!dp?inv.date:"",dpPaid:dp,po:po?po.date:"",terms:terms,total:p.estValue,paid:paid,cur:p.currency||"USD",partial:p.payment==="Partially paid"||paid>0};
   return tdOwedState(r,today);
 }
 function tdOwedState(r,today){
@@ -228,7 +237,7 @@ function renderToday(){
     var sub,badge;
     var termTxt=r.terms.days+" days"+(r.terms.assumed?" (assumed)":"");
     if(r.state==="noinv"){
-      sub=(r.po?"PO "+trkFmtDate(r.po)+" &middot; ":"")+"no invoice on the timeline yet";
+      sub=(r.po?"PO "+trkFmtDate(r.po)+" &middot; ":"")+(r.dpPaid?"down payment paid, the rest not invoiced yet":"no invoice on the timeline yet");
       badge="";
     }else{
       sub="invoiced "+trkFmtDate(r.inv)+" &middot; "+termTxt+" &middot; due "+trkFmtDate(r.due);
