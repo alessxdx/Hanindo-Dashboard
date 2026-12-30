@@ -705,10 +705,14 @@ function renderModel(){
   window._cmpSearch=srch;
   const words=srch.toLowerCase().split(/\s+/).filter(Boolean);
   const searching=words.length>0;
-  const matches=t=>searching
-    ?words.every(w=>((t.displayModel||"")+" "+t.model).toLowerCase().includes(w))
-    :cmpFamily(t.displayModel||t.model)===current;
-  const txs=cmpAll.filter(t=>matches(t)&&t.model!=="TK180 Metal Cutter ARINC (ATB) + TK180 Metal Non Cutter ARINC (BTP)").sort((a,b)=>parseDV(b.date)-parseDV(a.date));
+  const fam=t=>cmpFamily(t.displayModel||t.model);
+  const found=searching?cmpAll.filter(t=>words.every(w=>((t.displayModel||"")+" "+t.model).toLowerCase().includes(w))):cmpAll;
+  /* while searching, the menu lists the models found and can narrow to one of them ("" = all);
+     a new search starts from all again */
+  if(srch!==window._cmpLastSearch)window._cmpFound="";
+  const foundModels=models.filter(m=>found.some(t=>fam(t)===m));
+  const picked=!searching?current:foundModels.includes(window._cmpFound)?window._cmpFound:"";
+  const txs=found.filter(t=>(!picked||fam(t)===picked)&&t.model!=="TK180 Metal Cutter ARINC (ATB) + TK180 Metal Non Cutter ARINC (BTP)").sort((a,b)=>parseDV(b.date)-parseDV(a.date));
   if(srch!==window._cmpLastSearch){expandedRows={};window._cmpLastSearch=srch;}
   /* Same customer and price is one row, even across models (ATB/BTP pairs): the latest one is kept (txs is
      newest first) and the others only show up as extra projects in its detail */
@@ -753,25 +757,27 @@ function renderModel(){
     ${stat("Latest price",fmt(latest),sub(latest))}
     ${stat("Customers",custCount,uniq.length+" price"+(uniq.length!==1?"s":"")+(hidden?" \xb7 "+hidden+" duplicate"+(hidden!==1?"s":"")+" hidden":""))}
   </div>`:"";
-  const famCount=m=>cmpAll.filter(t=>cmpFamily(t.displayModel||t.model)===m).length;
-  const menu=uiDropdown({key:"cmp-model",onPick:"cmpPickModel",cur:current,opts:models.map(m=>({value:m,label:m,count:famCount(m)}))});
+  const opts=foundModels.map(m=>({value:m,label:m,count:found.filter(t=>fam(t)===m).length}));
+  if(searching)opts.unshift({value:"",label:"All models",count:found.length});
+  const menu=uiDropdown({key:"cmp-model",onPick:"cmpPickModel",cur:picked,opts:opts});
+  const nModels=new Set(txs.map(t=>t.displayModel||t.model)).size,typing=srchEl&&document.activeElement===srchEl;
   document.getElementById("content").innerHTML=`<div class="trk-bar cmp-bar">
       <div class="trk-search"><span class="trk-search-ico">&#128269;</span><input id="model-search" type="search" placeholder="Search any model, e.g. tk180 metal" oninput="renderModel()" value="${srch.replace(/"/g,"&quot;")}" autocomplete="off"></div>
-      <div class="cmp-menu${searching?" cmp-off":""}" title="${searching?"Clear the search to pick a model":""}">${menu}</div>
+      <div class="cmp-menu">${menu}</div>
     </div>
-    ${searching?`<div class="trk-search-count">${uniq.length} price${uniq.length!==1?"s":""} across ${new Set(txs.map(t=>t.displayModel||t.model)).size} models match <strong>${srch.replace(/</g,"&lt;")}</strong></div>`:""}
+    ${searching?`<div class="trk-search-count">${uniq.length} price${uniq.length!==1?"s":""} across ${nModels} model${nModels!==1?"s":""} match <strong>${srch.replace(/</g,"&lt;")}</strong></div>`:""}
     ${summary}
     <div class="po-table-wrap cmp-table"><table class="po-table cmp-list">
     <thead><tr><th>Customer</th><th>Model</th><th>Terms</th><th>Date</th><th>Status</th><th class="num">Price</th><th class="num">Margin</th></tr></thead>
     <tbody>${rows||`<tr><td colspan="7" class="empty">${searching?"No models match “"+srch.replace(/</g,"&lt;")+"”.":"No data."}</td></tr>`}</tbody>
   </table></div>`;
   /* the whole tab re-renders on each keystroke, so put the caret back */
-  if(srchEl&&document.activeElement===document.body){const inp=document.getElementById("model-search");inp.focus();inp.setSelectionRange(srch.length,srch.length);}
+  if(typing){const inp=document.getElementById("model-search");inp.focus();inp.setSelectionRange(srch.length,srch.length);}
 }
-/* picking a model clears the search, which would otherwise override it */
+/* during a search the menu narrows what was found; otherwise it picks the model */
 function cmpPickModel(m){
-  window._cmpModel=m;window._cmpSearch="";expandedRows={};
-  const el=document.getElementById("model-search");if(el)el.value="";
+  if((window._cmpSearch||"").trim())window._cmpFound=m;else window._cmpModel=m;
+  expandedRows={};
   renderModel();
 }
 function toggleRow(i){

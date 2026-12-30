@@ -2186,7 +2186,6 @@ table.pr-matrix,table.pr-rules,table.pr-hist{width:100%;border-collapse:collapse
 }
 
 /* ===== Model comparison: toolbar, price summary ===== */
-.cmp-bar .cmp-menu.cmp-off{opacity:.5}
 .cmp-bar .po-dd-menu{max-height:60vh;overflow-y:auto;min-width:300px}
 .cmp-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .cmp-stat{background:var(--bg-stat);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-width:0}
