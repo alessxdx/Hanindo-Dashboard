@@ -1033,11 +1033,17 @@ function trkRenderList(bodyOnly){
      (Custom, Posiva, Fire fighting, Others…), untagged projects last.
      A flat list remains for a search, the follow-up list, a single
      solution, or when nothing is tagged yet. */
-  var rows;
+  /* one bordered, tinted box around a company's heading and all its rows */
+  function coBox(col,html){
+    return html?"<tbody class='trk-co'"+(col?" style='--sol:"+col+"'":"")+">"+html+"</tbody>"+
+      "<tbody class='trk-co-gap' aria-hidden='true'><tr><td colspan='"+COLS+"'></td></tr></tbody>":"";
+  }
+  var rows,boxed=false;
   if(q||TRK_FSOL||trkStaleOn()||!list.some(function(p){return p.solution;})){
     /* a search or the follow-up list is ordered by relevance, not priority */
     rows=q||trkStaleOn()?list.map(rowHtml).join(""):rowsWithLowDiv(list);
   }else{
+    boxed=true;
     var order=TRK_SOLUTIONS.slice(),extra=[];
     list.forEach(function(p){
       var x=p.solution;
@@ -1065,17 +1071,19 @@ function trkRenderList(bodyOnly){
       });
       var due=grp.filter(function(p){return trkFollowDue(p,act);}).length;
       var col=x?trkSolutionColor(x):"var(--border-strong)";
-      return "<tr class='trk-band2'><td colspan='"+COLS+"' style='--sol:"+col+"'>"+
+      return coBox(col,"<tr class='trk-band2'><td colspan='"+COLS+"'>"+
         "<span class='trk-band2-name'>"+(TRK_SOL_LOGO[x]?trkSolLogo(x):x?trkEsc(x):"No tag yet")+"</span><span class='trk-band2-n'>"+grp.length+" project"+(grp.length===1?"":"s")+"</span>"+
         (due?"<span class='trk-band2-due'>"+due+" need"+(due===1?"s":"")+" follow-up</span>":"")+
-      "</td></tr>"+grp.map(rowHtml).join("");
-    }).join("")+parkedSections(parked);
+      "</td></tr>"+grp.map(rowHtml).join(""));
+    }).join("")+
+      coBox("",sec("low",parked.filter(isLow),"Low priority &middot; waiting",TRK_LOW_ICO))+
+      coBox("",sec("done",parked.filter(trkIsDone),"Done","<span class='trk-sec-check'>&#10003;</span>"));
   }
   var selP=TRK_SEL?TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;}):null;
   var cards=rows?"<div class='po-split trk-split"+(selP?" has-sel":"")+"'>"+
-    "<div class='po-table-wrap'><table class='po-table trk-list trk-simple'><thead><tr>"+
+    "<div class='po-table-wrap'><table class='po-table trk-list trk-simple"+(boxed?" trk-boxed":"")+"'><thead><tr>"+
       "<th>Project</th><th>Status</th><th class='trk-c-of'>Office</th><th class='trk-c-val num'>Value</th><th>Last update</th><th>Follow-up</th>"+
-    "</tr></thead><tbody>"+rows+"</tbody></table></div>"+
+    "</tr></thead>"+(boxed?rows:"<tbody>"+rows+"</tbody>")+"</table></div>"+
     (selP?trkPanelHtml(selP,act):"")+
   "</div>":"";
 
