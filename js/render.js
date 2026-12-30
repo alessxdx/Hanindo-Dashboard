@@ -725,21 +725,20 @@ function renderModel(){
   const latest=uniq.length?uniq[0].tx:null;
   uniq.sort((a,b)=>{const x=usd(a.tx),y=usd(b.tx);return x===null?(y===null?0:1):y===null?-1:y-x;});
   const rows=uniq.map((u,i)=>{
-    const tx=u.tx,all=[tx].concat(u.dupes),v=usd(tx),op=expandedRows[i]?" open":"";
+    const tx=u.tx,all=[tx].concat(u.dupes),op=expandedRows[i]?" open":"";
     const margin=tx.bp&&tx.currency==="USD"?(tx.price-tx.bp).toFixed(0):null;
     const mPct=margin?((margin/tx.price)*100).toFixed(1):null;
     const mdls=[...new Set(all.map(t=>cmpModelText(t)))];
     return `<tr class="cmp-row${op}" onclick="toggleRow(${i})">
-        <td class="num cmp-c-usd" title="${fxNote(tx.currency)}">${v===null?"—":fxFormatUSD(v)}</td>
         <td class="cmp-c-cust" title="${tx.customer}"><span>${flagImg(tx.country,20)}<b>${CMP_SHORT[tx.customer]||tx.customer}</b></span></td>
         <td class="cmp-c-model">${mdls.join("<br>")}</td>
         <td class="cmp-c-terms">${cmpTerms(tx)||"<span class='trk-r-none'>—</span>"}</td>
         <td class="cmp-c-date">${cmpDate(tx)}</td>
         <td class="cmp-c-st">${cmpStatusText(tx.status)}</td>
-        <td class="num cmp-c-orig${tx.currency==="USD"?" cmp-same":""}">${tx.price.toLocaleString()} ${tx.currency}${cmpUsdLine(tx.price,tx.currency)}</td>
+        <td class="num cmp-c-price">${tx.price.toLocaleString()} <span class="trk-r-cur">${tx.currency}</span>${cmpUsdLine(tx.price,tx.currency)}</td>
         <td class="num cmp-c-margin">${margin?Math.round(mPct)+"%":"<span class='trk-r-none'>—</span>"}</td>
       </tr><tr class="cmp-detail${op}" id="erow-${i}">
-        <td colspan="8">${cmpDetail(tx,all,margin,mPct)}</td>
+        <td colspan="7">${cmpDetail(tx,all,margin,mPct)}</td>
       </tr>`;
   }).join("");
   const hidden=txs.length-uniq.length;
@@ -763,8 +762,8 @@ function renderModel(){
     ${searching?`<div class="trk-search-count">${uniq.length} price${uniq.length!==1?"s":""} across ${new Set(txs.map(t=>t.displayModel||t.model)).size} models match <strong>${srch.replace(/</g,"&lt;")}</strong></div>`:""}
     ${summary}
     <div class="po-table-wrap cmp-table"><table class="po-table cmp-list">
-    <thead><tr><th class="num">Price in USD</th><th>Customer</th><th>Model</th><th>Terms</th><th>Date</th><th>Status</th><th class="num">Original price</th><th class="num">Margin</th></tr></thead>
-    <tbody>${rows||`<tr><td colspan="8" class="empty">${searching?"No models match “"+srch.replace(/</g,"&lt;")+"”.":"No data."}</td></tr>`}</tbody>
+    <thead><tr><th>Customer</th><th>Model</th><th>Terms</th><th>Date</th><th>Status</th><th class="num">Price</th><th class="num">Margin</th></tr></thead>
+    <tbody>${rows||`<tr><td colspan="7" class="empty">${searching?"No models match “"+srch.replace(/</g,"&lt;")+"”.":"No data."}</td></tr>`}</tbody>
   </table></div>`;
   /* the whole tab re-renders on each keystroke, so put the caret back */
   if(srchEl&&document.activeElement===document.body){const inp=document.getElementById("model-search");inp.focus();inp.setSelectionRange(srch.length,srch.length);}
