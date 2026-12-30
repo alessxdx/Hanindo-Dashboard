@@ -1375,6 +1375,8 @@ function trkRenderDetail(){
   var flag=trkFlag(p.country,18);
 
   var infoRow=function(label,html){return html?"<div class='trk-info'><div class='trk-info-label'>"+label+"</div><div class='trk-info-val'>"+html+"</div></div>":"";};
+  /* the money figures first, large, on a light strip; the rest as a list */
+  var money=infoRow("Estimated value",p.estValue!==null?trkValueHtml(p):"")+infoRow("Received",trkReceivedHtml(p))+infoRow("Left to pay",trkLeftHtml(p));
   var header=
     "<button class='trk-back' onclick='trkBack()'>&larr; All projects</button>"+
     "<div class='trk-detail-card trk-detail-simple'>"+
@@ -1382,6 +1384,7 @@ function trkRenderDetail(){
         "<div><div class='trk-detail-name'>"+trkDisplayName(p)+"</div><div class='trk-pn-st'>"+trkStatusLine(p)+"</div></div>"+
         "<button class='edit-btn' onclick='trkEditProject()'>Edit project</button>"+
       "</div>"+trkLowBtn(p)+
+      (money?"<div class='trk-money'>"+money+"</div>":"")+
       "<div class='trk-info-grid'>"+
         infoRow("Customer",(p.customer?flag+" "+trkEsc(p.customer):""))+
         infoRow("Country",trkEsc(p.country))+
@@ -1389,9 +1392,6 @@ function trkRenderDetail(){
         infoRow("Handling office",p.office?"<span class='trk-oftx trk-oftx-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office)+"</span>":"")+
         infoRow("Solution type",p.solution?"<span class='trk-pn-sol' style='color:"+trkSolutionColor(p.solution)+"'>"+trkEsc(p.solution)+"</span>":"")+
         infoRow("Products of interest",(p.products||[]).map(trkEsc).join(", "))+
-        infoRow("Estimated value",p.estValue!==null?trkValueHtml(p):"")+
-        infoRow("Received",trkReceivedHtml(p))+
-        infoRow("Left to pay",trkLeftHtml(p))+
         infoRow("Expected close",trkPeriodLabel(p))+
         infoRow("Next follow-up",trkActiveFollowup(p)?trkFmtDate(trkActiveFollowup(p)):"")+
         infoRow("Expenses",typeof poProjectExpensesHtml==="function"?poProjectExpensesHtml(p._id):"")+
