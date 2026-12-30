@@ -35,6 +35,13 @@ test("sbGet loads every page, in a fixed order", async () => {
   assert.ok(urls.every((u) => u.includes("order=created_at.asc,id.asc")));
 });
 
+test("customer_defaults has no id column, so its pages are ordered by customer", async () => {
+  let asked = "";
+  const sb = load(["supabase.js"], async (url) => { asked = url; return json([]); });
+  await sb.sbGet("customer_defaults");
+  assert.ok(asked.includes("order=created_at.asc,customer.asc"));
+});
+
 test("sbGet gives null when a page fails, not half a list", async () => {
   let n = 0;
   const sb = load(["supabase.js"], async () => (n++ ? json({}, 500) : json(Array.from({ length: 1000 }, (_, i) => ({ id: i })))));

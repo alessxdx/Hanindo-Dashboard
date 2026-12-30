@@ -6,11 +6,12 @@ function sbH(){return{"apikey":SB_KEY,"Authorization":"Bearer "+sbToken(),"Conte
    column keeps the order fixed, so no row is skipped or sent twice
    between pages. {status, rows}: rows is null when the request failed. */
 var SB_PAGE=1000;
+var SB_KEYS={customer_defaults:"customer"}; /* tables without an id column */
 async function sbFetchAll(t,order){
   var out=[];
   for(var from=0;;from+=SB_PAGE){
     var r;
-    try{r=await fetch(SB_URL+"/rest/v1/"+t+"?select=*&order="+(order||"created_at.asc")+",id.asc&limit="+SB_PAGE+"&offset="+from,{headers:sbH()});}
+    try{r=await fetch(SB_URL+"/rest/v1/"+t+"?select=*&order="+(order||"created_at.asc")+","+(SB_KEYS[t]||"id")+".asc&limit="+SB_PAGE+"&offset="+from,{headers:sbH()});}
     catch(e){return {status:0,rows:null};}
     if(!r.ok)return {status:r.status,rows:null};
     var rows=await r.json();
