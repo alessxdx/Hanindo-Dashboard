@@ -30,13 +30,13 @@ const rows = (sb) => [...sb.tdMoneyOwed()].map((r) => [r.poName || "all", r.stat
 
 test("invoices linked to a PO: one line per unpaid PO, each with its own state", () => {
   const sb = load([...base, { type: "Invoice", date: "2026-06-18", poId: "e0" }, { type: "Invoice", date: "2026-12-15", poId: "e1" }]);
-  assert.deepEqual(rows(sb), ["B/later/2027-01-14/100", "C/noinv//100"]);
+  assert.deepEqual(rows(sb), ["2nd PO (B)/later/2027-01-14/100", "3rd PO (C)/noinv//100"]);
   assert.equal(sb.tdProjects(sb.tdMoneyOwed()), 1);
 });
 
 test("an invoice without a PO goes to the oldest PO that has none", () => {
   const sb = load([...base, { type: "Invoice", date: "2026-06-18", poId: "e0" }, { type: "Invoice", date: "2026-12-15" }]);
-  assert.deepEqual(rows(sb), ["B/later/2027-01-14/100", "C/noinv//100"]);
+  assert.deepEqual(rows(sb), ["2nd PO (B)/later/2027-01-14/100", "3rd PO (C)/noinv//100"]);
 });
 
 test("no invoice linked: the project stays one line", () => {

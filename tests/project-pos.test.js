@@ -83,3 +83,14 @@ test("a further PO's PDF is added to the project value, not put in its place", a
   assert.equal(sent.est_value, 1100);
   assert.equal(p.estValue, 1100);
 });
+
+test("short PO names; parts of one PO keep their titles", () => {
+  const { sb } = load([]);
+  const names = (...titles) => Object.values(sb.trkPoNames(titles.map((title, i) => ({ _id: "n" + i, title }))));
+  assert.deepEqual(names("PO from Acme to Us", "Received PO from Acme for the addtional work", ""),
+    ["1st PO", "2nd PO (additional work)", "3rd PO"]);
+  assert.deepEqual(names("16 units P80", "2 units P80 AEA"), ["1st PO (16 units P80)", "2nd PO (2 units P80 AEA)"]);
+  assert.deepEqual(names("PO A-101", "PO A-102"), ["1st PO", "2nd PO"]);
+  assert.deepEqual(names("North store \u2014 PO 12/AB/2026", "South store \u2014 PO 12/AB/2026"),
+    ["North store \u2014 PO 12/AB/2026", "South store \u2014 PO 12/AB/2026"]);
+});

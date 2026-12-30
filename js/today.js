@@ -63,6 +63,7 @@ function tdPoOwed(p,ents,today){
   if(!invs.some(function(e){return e.poId;}))return null;
   var L=trkPoList(p);
   if(L.length<2)return null;
+  var names=trkPoNames(L.map(function(x){return x.e;}));
   var of={};
   invs.slice().sort(function(a,b){return a.date.localeCompare(b.date);}).sort(function(a,b){return (a.poId?0:1)-(b.poId?0:1);}).forEach(function(e){
     var x=L.find(function(y){return y.e._id===e.poId;})||L.find(function(y){return !of[y.e._id];})||L[0],k=x.e._id;
@@ -70,7 +71,7 @@ function tdPoOwed(p,ents,today){
   });
   return L.filter(function(x){return x.left>0;}).map(function(x){
     var inv=of[x.e._id];
-    return tdOwedState({p:p,poName:x.e.title||"Purchase order",inv:inv?inv.date:"",po:x.e.date||"",
+    return tdOwedState({p:p,poName:names[x.e._id],inv:inv?inv.date:"",po:x.e.date||"",
       terms:tdTerms([inv?(inv.title||"")+" "+fmtNoSize(inv.details):"",fmtNoSize(p.notes)]),
       total:x.value,paid:x.paid,cur:p.currency||"USD",partial:x.paid>0},today);
   });
