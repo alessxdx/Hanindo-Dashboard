@@ -655,6 +655,7 @@ function cmpDetail(tx,all,margin,mPct){
   if(total&&!showStatus)facts.push([lines.length>1?"Total":"Quantity",units(total)+(lines.length===1&&showModel?" ("+mix(lines[0].by)+")":"")]);
   if(tx.pn)facts.push(["Part number",trkEsc(tx.pn)]);
   if(margin)facts.push(["Margin","$"+Number(margin).toLocaleString()+" per unit ("+mPct+"%)"]);
+  if(tx.currency!=="USD"&&fxRateOn(tx.currency,tx.date).note)facts.push(["USD rate",fxRateOn(tx.currency,tx.date).note]);
   facts.push(["Country",trkEsc(tx.country||"—")]);
   if(CMP_SHORT[tx.customer])facts.push(["Full name",trkEsc(tx.customer)]);
   /* "Quotation Ref: 003/..." gets its label picked out */
@@ -674,11 +675,12 @@ function cmpStatusText(s){
   if(s==="Quotation")return"<span class='trk-tx trk-tx-quoted'>Quotation</span>";
   return"<span class='trk-tx trk-tx-lost'>Lost quote</span>";
 }
-/* USD equivalent on its own line under a price; nothing for USD prices.
-   Uses today's rate, which shows on hover. */
-function cmpUsdLine(price,cur){
-  const t=typeof fxUsdText==="function"?fxUsdText(price,cur):"";
-  return t?`<div class="cmp-usd" title="${fxNote(cur)}">${t}</div>`:"";
+/* USD equivalent at the rate of the price's own date (a range uses its latest
+   order, which is what t.date holds). Shows on hover and in the opened row. */
+function cmpUsd(t){const r=fxRateOn(t.currency,t.date).rate;return r&&typeof t.price==="number"&&!isNaN(t.price)?t.price/r:null;}
+function cmpUsdLine(t){
+  const v=t.currency==="USD"?null:cmpUsd(t);
+  return v===null?"":`<div class="cmp-usd" title="${fxRateOn(t.currency,t.date).note}">≈ ${fxFormatUSD(v)} USD</div>`;
 }
 function renderModel(){
   pgHideStats(); /* the customer summary boxes don't describe this page */
@@ -724,7 +726,7 @@ function renderModel(){
   });
   /* one line per price, highest first; compared in USD so mixed currencies rank fairly.
      A currency with no rate can't be ranked, so it goes last */
-  const usd=t=>typeof fxToUSD==="function"?fxToUSD(t.price,t.currency):(t.currency==="USD"?t.price:null);
+  const usd=cmpUsd;
   const custCount=new Set(uniq.map(u=>u.tx.customer)).size;
   const latest=uniq.length?uniq[0].tx:null;
   uniq.sort((a,b)=>{const x=usd(a.tx),y=usd(b.tx);return x===null?(y===null?0:1):y===null?-1:y-x;});
@@ -739,7 +741,7 @@ function renderModel(){
         <td class="cmp-c-terms">${cmpTerms(tx)||"<span class='trk-r-none'>—</span>"}</td>
         <td class="cmp-c-date">${cmpDate(tx)}</td>
         <td class="cmp-c-st">${cmpStatusText(tx.status)}</td>
-        <td class="num cmp-c-price">${tx.price.toLocaleString()} <span class="trk-r-cur">${tx.currency}</span>${cmpUsdLine(tx.price,tx.currency)}</td>
+        <td class="num cmp-c-price">${tx.price.toLocaleString()} <span class="trk-r-cur">${tx.currency}</span>${cmpUsdLine(tx)}</td>
         <td class="num cmp-c-margin">${margin?Math.round(mPct)+"%":"<span class='trk-r-none'>—</span>"}</td>
       </tr><tr class="cmp-detail${op}" id="erow-${i}">
         <td colspan="7">${cmpDetail(tx,all,margin,mPct)}</td>
@@ -748,7 +750,7 @@ function renderModel(){
   const hidden=txs.length-uniq.length;
   /* price summary for what's on screen */
   const ranked=uniq.map(u=>u.tx).filter(t=>usd(t)!==null).sort((a,b)=>usd(a)-usd(b));
-  const fmt=t=>t?`${t.price.toLocaleString()} <span class="trk-r-cur">${t.currency}</span>${cmpUsdLine(t.price,t.currency)}`:"—";
+  const fmt=t=>t?`${t.price.toLocaleString()} <span class="trk-r-cur">${t.currency}</span>${cmpUsdLine(t)}`:"—";
   const sub=t=>t?`${t.customer}${dDisplay(t)?" \xb7 "+dDisplay(t):""}`:"";
   const stat=(lbl,val,note)=>`<div class="stat"><div class="stat-label">${lbl}</div><div class="stat-value">${val}</div><div class="stat-sub">${note||""}</div></div>`;
   const summary=uniq.length?`<div class="stat-grid cmp-stats">
