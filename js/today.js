@@ -47,7 +47,8 @@ function tdTerms(texts){
 function tdMoneyOwed(){
   var today=trkToday();
   var out=[];
-  TRK_PROJECTS.filter(function(p){return p.status==="Won"&&p.payment!=="Fully paid";}).forEach(function(p){
+  /* Done = nothing left to do: left out here too, as in follow-ups and quotes */
+  TRK_PROJECTS.filter(function(p){return p.status==="Won"&&p.payment!=="Fully paid"&&!p.done;}).forEach(function(p){
     var ents=trkEntriesFor(p._id),split=tdPoOwed(p,ents,today);
     if(split){out=out.concat(split);return;}
     out.push(tdOwedWhole(p,ents,today));
