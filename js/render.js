@@ -736,7 +736,7 @@ function renderModel(){
         <td class="cmp-c-terms">${cmpTerms(tx)||"<span class='trk-r-none'>—</span>"}</td>
         <td class="cmp-c-date">${cmpDate(tx)}</td>
         <td class="cmp-c-st">${cmpStatusText(tx.status)}</td>
-        <td class="num cmp-c-orig${tx.currency==="USD"?" cmp-same":""}">${tx.price.toLocaleString()} ${tx.currency}</td>
+        <td class="num cmp-c-orig${tx.currency==="USD"?" cmp-same":""}">${tx.price.toLocaleString()} ${tx.currency}${cmpUsdLine(tx.price,tx.currency)}</td>
         <td class="num cmp-c-margin">${margin?Math.round(mPct)+"%":"<span class='trk-r-none'>—</span>"}</td>
       </tr><tr class="cmp-detail${op}" id="erow-${i}">
         <td colspan="8">${cmpDetail(tx,all,margin,mPct)}</td>
