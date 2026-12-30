@@ -51,8 +51,8 @@ function trkAmtTag(e){
 }
 var TRK_PO_LINK=false; /* tracker_entries.po_entry_id exists */
 function trkEToDb(e){var r={project_id:e.projectId,entry_date:e.date||null,entry_type:e.type,title:e.title||null,details:e.details||null,attachments:e.attachments||[],amount:((e.type==="Payment received"||e.type==="Purchase order")&&e.amount!==null&&e.amount!==undefined&&!isNaN(e.amount))?e.amount:null};
-  /* which PO a payment or invoice is for; left out until the column exists (setup.sql) */
-  if(TRK_PO_LINK)r.po_entry_id=(e.type==="Payment received"||e.type==="Invoice")&&e.poId?e.poId:null;
+  /* which PO a payment, invoice or delivery is for; left out until the column exists (setup.sql) */
+  if(TRK_PO_LINK)r.po_entry_id=/^(Payment received|Invoice|Delivery)$/.test(e.type)&&e.poId?e.poId:null;
   return r;}
 
 /* ===== helpers ===== */
@@ -305,6 +305,14 @@ function trkPoNames(pos){
   });
   return out;
 }
+/* when a PO's goods arrived or should arrive: a Delivery entry picked for that
+   PO, else an "Estimated delivery: 21 Jan 2027" line in the PO's own details */
+function trkPoDelivery(e){
+  var d=trkEntriesFor(e.projectId).find(function(x){return x.type==="Delivery"&&x.poId===e._id;});
+  if(d)return {done:true,text:trkFmtDate(d.date)};
+  var m=/^[ \t]*(?:estimated|est\.?|expected)[ \t]+delivery(?:[ \t]+date)?[ \t]*:[ \t]*(\S.*?)[ \t]*$/im.exec(fmtNoSize(e.details));
+  return m?{done:false,text:/^\d{4}-\d{2}-\d{2}$/.test(m[1])?trkFmtDate(m[1]):m[1]}:null;
+}
 /* shown under the money figures when the project has more than one PO */
 function trkPoListHtml(p){
   var L=trkPoList(p);
@@ -314,10 +322,13 @@ function trkPoListHtml(p){
     var usd=(p.currency!=="USD"&&typeof fxUsdText==="function")?fxUsdText(v,p.currency):"";
     return "<b>"+v.toLocaleString()+" "+trkEsc(p.currency)+"</b>"+(usd?"<small>"+usd+"</small>":"");
   };
-  return "<div class='trk-pos'><div class='trk-pos-h'><span>Purchase orders</span><span>PO value</span><span>Received</span><span>Left to pay</span><span>Payment</span></div>"+
-    L.map(function(x){
+  /* the Delivery column only shows once a PO has a delivery date */
+  var dl=L.map(function(x){return trkPoDelivery(x.e);}),hasDl=dl.some(Boolean);
+  var dlCell=function(d){return "<div data-l='Delivery'>"+(d?(d.done?"<span class='trk-tx trk-tx-won'>Delivered</span>":"<span class='trk-tx trk-tx-dim'>Estimated</span>")+"<small class='trk-pos-dl'>"+trkEsc(d.text)+"</small>":"<span class='trk-tx-dim'>No date yet</span>")+"</div>";};
+  return "<div class='trk-pos"+(hasDl?" has-dl":"")+"'><div class='trk-pos-h'><span>Purchase orders</span>"+(hasDl?"<span>Delivery</span>":"")+"<span>PO value</span><span>Received</span><span>Left to pay</span><span>Payment</span></div>"+
+    L.map(function(x,i){
       var ps={"Not paid":"not","Partially paid":"partial","Fully paid":"paid"}[x.status];
-      return "<div class='trk-pos-r'><div class='trk-pos-n' title='"+trkEsc(x.e.title)+"'><b>"+trkEsc(names[x.e._id])+"</b><small>"+trkFmtDate(x.e.date)+"</small></div>"+
+      return "<div class='trk-pos-r'><div class='trk-pos-n' title='"+trkEsc(x.e.title)+"'><b>"+trkEsc(names[x.e._id])+"</b><small>"+trkFmtDate(x.e.date)+"</small></div>"+(hasDl?dlCell(dl[i]):"")+
         "<div data-l='PO value'>"+money(x.value)+"</div>"+
         "<div data-l='Received'>"+(x.paid?money(x.paid):"<span class='trk-tx-dim'>None yet</span>")+"</div>"+
         "<div data-l='Left to pay'>"+(x.left?money(x.left):"<span class='trk-tx-dim'>Nothing</span>")+"</div>"+
@@ -2386,17 +2397,17 @@ function trkSyncEntryPaymentVis(){
   var show=function(id,yes){var w=document.getElementById(id);if(w)w.style.display=yes?"":"none";};
   show("te-payment-wrap",on);show("te-amount-wrap",on||po);
   var lb=document.getElementById("te-amount-lbl");if(lb)lb.textContent=po?"PO value, incl. tax":"Amount received";
-  trkForPoSync(on||ty==="Invoice",ty);
+  trkForPoSync(on||ty==="Invoice"||ty==="Delivery",ty);
   if(on||po)trkAmountHint();
 }
-/* "For which PO": only for a payment or invoice on a project with several POs */
+/* "For which PO": only for a payment, invoice or delivery on a project with several POs */
 function trkForPoSync(on,ty){
   var w=document.getElementById("te-forpo-wrap"),s=document.getElementById("te-forpo");
   if(!w||!s)return;
   var L=on&&TRK_PO_LINK?trkValuedPos(TRK_SEL):[],p=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
   w.style.display=L.length>1?"":"none";
   var keep=s.dataset.want||"",names=trkPoNames(L);
-  s.innerHTML="<option value=''>"+(ty==="Invoice"?"Not set":"Oldest unpaid PO first")+"</option>"+L.map(function(e){
+  s.innerHTML="<option value=''>"+(ty==="Payment received"?"Oldest unpaid PO first":"Not set")+"</option>"+L.map(function(e){
     return "<option value='"+e._id+"'>"+trkEsc(names[e._id])+" ("+Number(e.amount).toLocaleString()+" "+trkEsc((p&&p.currency)||"")+")</option>";}).join("");
   s.value=L.some(function(e){return e._id===keep;})?keep:"";
 }
@@ -2408,7 +2419,7 @@ function trkAmountHint(){
   if(!cur||!hint)return;
   cur.textContent=(p&&p.currency)||"";
   if(document.getElementById("te-type").value==="Purchase order"){
-    hint.textContent="With two or more POs, the project lists each one with its payment status. Leave empty for a PO that isn't paid to us.";
+    hint.textContent="With two or more POs, the project lists each one with its payment status. Leave empty for a PO that isn't paid to us. To show a delivery date there, add a line to the details: Estimated delivery: 21 Jan 2027";
     return;
   }
   if(!p||p.estValue===null){hint.textContent="";return;}
@@ -2468,7 +2479,7 @@ async function trkSaveEntry(){
     details:details,
     attachments:TRK_ATT.map(function(a){return{name:a.name,url:a.url};}),
     amount:(function(){var v=document.getElementById("te-amount").value;return v===""?null:parseFloat(v);})(),
-    poId:/^(Payment received|Invoice)$/.test(document.getElementById("te-type").value)?document.getElementById("te-forpo").value:""
+    poId:/^(Payment received|Invoice|Delivery)$/.test(document.getElementById("te-type").value)?document.getElementById("te-forpo").value:""
   };
   var m=document.getElementById("modal-trk-entry");
   var editId=m.getAttribute("data-edit-id");
