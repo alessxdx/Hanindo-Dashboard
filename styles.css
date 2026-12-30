@@ -1905,6 +1905,7 @@ table.pr-matrix,table.pr-rules,table.pr-hist{width:100%;border-collapse:collapse
 .trk-filt-btn svg{width:16px;height:16px}
 .trk-filt-btn.on::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .trk-bar.open .trk-filt-btn{border-color:var(--accent);color:var(--accent-text)}
+.trk-ctry-btn.active{background:var(--accent-soft,var(--bg-hover));border-color:var(--accent);color:var(--accent-text)}
 .trk-bar-more{display:none}
 .trk-bar.open .trk-bar-more{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}
 /* the global toolbar on the tracker is only the phone's floating + */
@@ -2051,7 +2052,7 @@ table.pr-matrix,table.pr-rules,table.pr-hist{width:100%;border-collapse:collapse
 @media (max-width:700px){
   .trk-bar{position:relative;flex-wrap:wrap;gap:8px}
   .trk-bar .trk-search{flex:1 1 0;min-width:0}
-  .trk-fu-txt,.trk-bar .trk-add{display:none}
+  .trk-fu-txt,.trk-ctry-txt,.trk-bar .trk-add{display:none}
   .trk-fu-toggle{padding:0 10px;min-height:38px}
   .trk-filt-btn{min-height:38px}
   .trk-bar.open .trk-bar-more{display:grid;grid-template-columns:1fr 1fr}

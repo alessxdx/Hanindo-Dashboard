@@ -911,6 +911,33 @@ function trkSnippet(raw,q){
   return (from?"&hellip;":"")+trkHighlight(words.slice(from,to).join(" "),q)+(to<words.length?"&hellip;":"");
 }
 
+/* ===== "By country" button =====
+   On: inside each company box (or the plain list) projects of one country
+   sit together, latest update first; the country with the latest update
+   leads, projects without a country come last. A search keeps its own
+   order. Remembered on this device. */
+var TRK_BY_COUNTRY=(function(){try{return localStorage.getItem("cpd_trk_country")==="1";}catch(e){return false;}})();
+function trkToggleCountry(){
+  TRK_BY_COUNTRY=!TRK_BY_COUNTRY;
+  try{localStorage.setItem("cpd_trk_country",TRK_BY_COUNTRY?"1":"0");}catch(e){}
+  renderTracker();
+}
+/* newest activity first; actOf(p) = {d: date, c: time it was logged} */
+function trkNewestFirst(actOf){
+  return function(a,b){
+    var da=actOf(a),db=actOf(b);
+    if(da.d!==db.d)return db.d.localeCompare(da.d);
+    if(da.c!==db.c)return db.c.localeCompare(da.c);
+    return (b.createdAt||"").localeCompare(a.createdAt||"");
+  };
+}
+function trkGroupByCountry(arr,actOf){
+  var key=function(p){return String(p.country||"").trim().toLowerCase();},rank={},n=0;
+  var sorted=arr.slice().sort(trkNewestFirst(actOf));
+  sorted.forEach(function(p){var k=key(p);if(!(k in rank))rank[k]=k?n++:Infinity;});
+  return sorted.sort(function(a,b){var x=rank[key(a)],y=rank[key(b)];return x===y?0:x<y?-1:1;});
+}
+
 function trkRenderList(bodyOnly){
   var act=trkLastActivityMap();
   var staleN=TRK_PROJECTS.filter(function(p){return trkFollowDue(p,act);}).length;
@@ -948,6 +975,7 @@ function trkRenderList(bodyOnly){
      is what drives the order, so logging an entry brings that project to
      the top. Closed projects (Won/Lost) sink below the live pipeline. */
   function actOf(p){return act[p._id]||{d:(p.createdAt||"").slice(0,10),c:p.createdAt||""};}
+  var newest=trkNewestFirst(actOf);
   /* With the default chips, a search looks through everything (Won and
      Lost included); a changed chip selection narrows it. Each hit
      carries a score and a "why it matched". */
@@ -971,11 +999,9 @@ function trkRenderList(bodyOnly){
     if(ca!==cb)return ca-cb;
     /* low-priority (waiting) projects sit below the live ones */
     if(!!a.lowPriority!==!!b.lowPriority)return a.lowPriority?1:-1;
-    var da=actOf(a),db=actOf(b);
-    if(da.d!==db.d)return db.d.localeCompare(da.d);
-    if(da.c!==db.c)return db.c.localeCompare(da.c);
-    return (b.createdAt||"").localeCompare(a.createdAt||"");
+    return newest(a,b);
   });
+  var byCountry=function(arr){return TRK_BY_COUNTRY&&!q?trkGroupByCountry(arr,actOf):arr;};
 
   function rowHtml(p){
     var entries=trkEntriesFor(p._id),last=entries[0];
@@ -1025,7 +1051,7 @@ function trkRenderList(bodyOnly){
   /* live rows first, then the folding Low priority / Done sections
      (the selected project stays shown when folded) */
   function rowsWithLowDiv(arr){
-    return arr.filter(function(p){return !isParked(p);}).map(rowHtml).join("")+parkedSections(arr);
+    return byCountry(arr.filter(function(p){return !isParked(p);})).map(rowHtml).join("")+parkedSections(arr);
   }
 
   /* ===== solution bands =====
@@ -1041,7 +1067,7 @@ function trkRenderList(bodyOnly){
   var rows,boxed=false;
   if(q||TRK_FSOL||trkStaleOn()||!list.some(function(p){return p.solution;})){
     /* a search or the follow-up list is ordered by relevance, not priority */
-    rows=q||trkStaleOn()?list.map(rowHtml).join(""):rowsWithLowDiv(list);
+    rows=q||trkStaleOn()?byCountry(list).map(rowHtml).join(""):rowsWithLowDiv(list);
   }else{
     boxed=true;
     var order=TRK_SOLUTIONS.slice(),extra=[];
@@ -1064,11 +1090,9 @@ function trkRenderList(bodyOnly){
       grp.sort(function(a,b){
         var xa=trkIsDone(a)?2:a.lowPriority?1:0,xb=trkIsDone(b)?2:b.lowPriority?1:0;
         if(xa!==xb)return xa-xb;
-        var da=actOf(a),db=actOf(b);
-        if(da.d!==db.d)return db.d.localeCompare(da.d);
-        if(da.c!==db.c)return db.c.localeCompare(da.c);
-        return (b.createdAt||"").localeCompare(a.createdAt||"");
+        return newest(a,b);
       });
+      grp=byCountry(grp);
       var due=grp.filter(function(p){return trkFollowDue(p,act);}).length;
       var col=x?trkSolutionColor(x):"var(--border-strong)";
       return coBox(col,"<tr class='trk-band2'><td colspan='"+COLS+"'>"+
@@ -1106,10 +1130,13 @@ function trkRenderList(bodyOnly){
   var narrowed=(!trkStaleOn()&&(!trkDefaultStatusesOn()||!TRK_SHOW_LOW))||TRK_FOFFICE||TRK_FSOL||TRK_VIEW==="cal";
   var filtBtn="<button class='trk-filt-btn"+(narrowed?" on":"")+"' onclick='trkToggleFilters()' aria-expanded='"+TRK_FILT_OPEN+"'>"+
     "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'><path d='M4 6h16M7 12h10M10 18h4'/></svg>Filters</button>";
+  /* the calendar has its own order, so the button only shows on the list */
+  var ctryBtn=TRK_VIEW==="cal"?"":"<button class='trk-filt-btn trk-ctry-btn"+(TRK_BY_COUNTRY?" active":"")+"' onclick='trkToggleCountry()' aria-pressed='"+TRK_BY_COUNTRY+"' aria-label='By country' title='"+(TRK_BY_COUNTRY?"Back to latest update first":"Group projects by country, latest update first")+"'>"+
+    "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18'/></svg><span class='trk-ctry-txt'>By country</span></button>";
   var addBtn="<button class='btn-add trk-add' onclick='trkOpenAdd()'>"+
     "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.5' style='width:13px;height:13px'><line x1='12' y1='5' x2='12' y2='19'/><line x1='5' y1='12' x2='19' y2='12'/></svg> Add project</button>";
   document.getElementById("content").innerHTML=
-    "<div class='trk-bar"+(TRK_FILT_OPEN?" open":"")+"'>"+search+fuBtn+filtBtn+addBtn+
+    "<div class='trk-bar"+(TRK_FILT_OPEN?" open":"")+"'>"+search+fuBtn+ctryBtn+filtBtn+addBtn+
       "<div class='trk-bar-more'>"+statusMenu+solSel+officeSel+viewSw+"</div></div>"+
     "<div id='trk-list-body'>"+body+"</div>";
 }
