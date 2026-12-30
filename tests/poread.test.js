@@ -301,3 +301,25 @@ test("a total written as US$ is US dollars, not Singapore dollars", async () => 
   assert.equal(r.currency, "USD");
   assert.equal(r.curBare, undefined);
 });
+
+test("a total shown in ringgit and in USD: the USD one, when the prices are in USD", async () => {
+  const sb = loadReaders();
+  const layout = (heading) => [
+    "Purchase Order",
+    [[220, "Doc No."], [320, "Date"]],
+    [[220, "MPO-01000-26"], [320, "16-Oct-2026"]],
+    [[43, "No"], [63, "Description"], [452, "Qty"], [504, "Price/Unit"], [600, heading]],
+    [[44, "1"], [63, "PRINTER"], [432, "10.00"], [502, "500.00"], [600, "5,000.00"]],
+    [[299, "Total Excl. TAX (RM)"], [414, "20,862.00"], [600, "5,000.00"]],
+    [[297, "TAX Amt @ 0% (RM)"], [436, "0.00"], [620, "0.00"]],
+    [[267, "Total Payable Incl. TAX (RM)"], [414, "20,862.00"], [600, "5,000.00"]],
+  ];
+  const usd = plain(await readPo(sb, layout("Sub Total (USD)")));
+  assert.equal(usd.total, 5000);
+  assert.equal(usd.currency, "USD");
+  assert.equal(usd.beforeTax, undefined);
+  assert.equal(usd.curBare, undefined);
+  /* priced in ringgit: the ringgit total stays */
+  const rm = plain(await readPo(sb, layout("Sub Total (RM)")));
+  assert.equal(rm.total, 20862);
+});
