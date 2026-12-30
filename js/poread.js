@@ -67,6 +67,12 @@ function poCurOf(s){
   if(/\$\s*\d|\d\s*\$/.test(s))return "USD";
   return "";
 }
+/* the currency named in brackets: "Sub Total (USD)", "Total Incl. TAX (RM)" */
+function poCurInBrackets(s){
+  var m=String(s||"").match(/\(\s*(RM|MYR|Rp\.?|US\$|S\$|[A-Z]{3})\s*\)/);
+  if(!m)return "";
+  return m[1]==="RM"?"MYR":/^Rp/.test(m[1])?"IDR":poCurOf(m[1]);
+}
 /* "214,562,000" / "214.562.000,00" / "1,234.56" / "12500" -> number */
 function poReadNum(s){
   s=String(s).replace(/\s/g,"");
@@ -561,6 +567,12 @@ async function poReadPdf(file){
 
   /* totals */
   var cand=[];
+  /* the currency the prices are in, from the price column's heading */
+  var priceCur="";
+  R.rows.some(function(row){return row.cells.some(function(c){
+    if(/^(?:sub\s*-?\s*total|(?:unit\s*)?price|amount|total(?:\s*(?:price|amount))?)\b[^()]*\([^()]*\)$/i.test(c.text.trim()))priceCur=poCurInBrackets(c.text);
+    return !!priceCur;
+  });});
   ["totalA","totalB","totalC"].forEach(function(k){
     of(k).forEach(function(L){
       var v=poValue(R,L,labels,6,function(t){return poAmounts(t).length>0;},480);
@@ -573,6 +585,15 @@ async function poReadPdf(file){
       var a=[];
       v.forEach(function(s){a=a.concat(poAmounts(s));});
       if(!a.length)return;
+      /* "Total Incl. TAX (RM)  57,412.22  13,760.00" on a PO priced in USD: the
+         first amount is only the ringgit equivalent, the PO's own is the last */
+      var lc=poCurInBrackets(L.cell.text);
+      if(priceCur&&lc&&lc!==priceCur){
+        var own=[];
+        R.rows[L.cell.row].cells.forEach(function(c){if(c.x0>L.cell.x0)own=own.concat(poAmounts(c.text));});
+        if(own.length>1)cand.push({k:kk,v:own[own.length-1].v,cur:priceCur,src:priceCur,label:L.cell.text.replace(/[:\s]+$/,"")});
+        return;
+      }
       /* "Total DDP : 35,232.00" - the amount after the colon */
       if(v.from!=="below")v=v.slice(0,2);
       var best=kk==="totalC"?a.reduce(function(m,x){return x.v>m.v?x:m;}):a[a.length>1&&/:/.test(v[0])?poAmounts(v[0].split(":").pop()).length?a.length-1:0:0];
