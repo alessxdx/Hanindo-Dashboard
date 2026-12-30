@@ -58,3 +58,19 @@ test("delivered needs a delivery for each PO; an invoice keeps its PO when saved
   one.TRK_PO_LINK = true;
   assert.equal(one.trkEToDb({ projectId: "p1", type: "Invoice", poId: "e1" }).po_entry_id, "e1");
 });
+
+test("a paid down payment invoice doesn't make the rest due", () => {
+  const dp = [PO("A"), { type: "Invoice", date: "2026-12-10", title: "Invoice 1 (DP 50%)" }];
+  const paid = { type: "Payment received", date: "2026-12-18", amount: 150 };
+  assert.deepEqual(rows(load([...dp, paid])), ["all/noinv//150"]);
+  assert.deepEqual(rows(load(dp)), ["all/soon/2027-01-09/300"]);
+  assert.deepEqual(rows(load([...dp, paid, { type: "Invoice", date: "2026-12-20", title: "Invoice 2" }])), ["all/later/2027-01-19/150"]);
+});
+
+test("days before delivery are not days after the invoice", () => {
+  const sb = load([]);
+  const days = (s) => { const r = sb.tdTerms([s]); return [r.days, r.assumed]; };
+  assert.deepEqual(days("Payment terms: 50% DP, 50% 2 days before delivery"), [30, true]);
+  assert.deepEqual(days("Payment terms: 50% 2 days before delivery, 50% 45 days after invoice"), [45, false]);
+  assert.deepEqual(days("Payment terms: 14 days"), [14, false]);
+});
