@@ -213,8 +213,8 @@ notify pgrst, 'reload schema';
 
 
 -- 10. Which PO a payment is for ----------------------------------------
--- On Payment received entries of a project with several POs; null = oldest
--- unpaid PO first. Deleting the PO entry keeps the payment.
+-- On Payment received and Invoice entries of a project with several POs;
+-- null on a payment = oldest unpaid PO first. Deleting the PO entry keeps the payment.
 alter table public.tracker_entries
   add column if not exists po_entry_id uuid references public.tracker_entries(id) on delete set null;
 notify pgrst, 'reload schema';
