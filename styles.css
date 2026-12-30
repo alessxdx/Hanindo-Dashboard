@@ -4388,7 +4388,13 @@ font[size="7"]{font-size:2em;line-height:1.3}
   --row-line:1px solid color-mix(in srgb,color-mix(in srgb,var(--sol,#667085) 70%,#fff) 25%,var(--bg-stat));
 }
 .trk-boxed .trk-co td{background:var(--co-bg)}
-.trk-boxed .trk-co .trk-row:hover td,.trk-boxed .trk-co .trk-row.sel td{background:var(--co-hover)}
+.trk-boxed .trk-co .trk-row:hover td{background:var(--co-hover)}
+/* the open project follows the App Colour: tint, outline and a left bar. The
+   outline keeps it clear when the App Colour is close to the company's own. */
+.trk-boxed{--sel-bg:color-mix(in srgb,var(--accent) 10%,var(--bg-stat))}
+.trk-boxed .trk-co .trk-row.sel td{background:var(--sel-bg);box-shadow:inset 0 1.5px 0 var(--accent),inset 0 -1.5px 0 var(--accent)}
+.trk-boxed .trk-co .trk-row.sel td:first-child{box-shadow:inset 5px 0 0 var(--accent),inset 0 1.5px 0 var(--accent),inset 0 -1.5px 0 var(--accent)}
+.trk-boxed .trk-co .trk-row.sel td:last-child{box-shadow:inset -1.5px 0 0 var(--accent),inset 0 1.5px 0 var(--accent),inset 0 -1.5px 0 var(--accent)}
 .trk-boxed .trk-co .trk-band2 td,.trk-boxed .trk-co .trk-low-div td{
   background:var(--co-head);padding:12px 16px;box-shadow:none;color:var(--text-strong);
   border-top:1.5px solid var(--co-line);border-radius:12px 12px 0 0;
@@ -4410,6 +4416,8 @@ font[size="7"]{font-size:2em;line-height:1.3}
   .trk-boxed .trk-co-gap{display:none}
   .trk-boxed .trk-co .trk-band2,.trk-boxed .trk-co .trk-band2 td{display:block}
   .trk-boxed .trk-co tr td,.trk-boxed .trk-co tr:last-child td,.trk-boxed .trk-co tr td:first-child,.trk-boxed .trk-co tr td:last-child{border:none;border-radius:0}
-  .trk-boxed .trk-co .trk-row td{background:none}
+  .trk-boxed .trk-co .trk-row td,.trk-boxed .trk-co .trk-row.sel td{background:none}
+  .trk-boxed .trk-co .trk-row.sel td,.trk-boxed .trk-co .trk-row.sel td:first-child,.trk-boxed .trk-co .trk-row.sel td:last-child{box-shadow:none}
+  .trk-boxed .trk-co .trk-row.sel{background:var(--sel-bg);box-shadow:inset 5px 0 0 var(--accent),inset 0 0 0 1.5px var(--accent)}
   .trk-boxed .trk-co .trk-row:last-child{border-bottom:none}
 }
