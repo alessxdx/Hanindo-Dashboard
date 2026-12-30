@@ -288,6 +288,23 @@ function trkPoList(p){
   });
   return L;
 }
+/* short names for a project's POs, by entry id: "1st PO", "2nd PO (additional
+   work)". A short title that says what was ordered goes in the brackets. Lines
+   that are parts of one PO (same PO number, one per store) keep their titles. */
+function trkPoNames(pos){
+  var no=pos.map(function(e){var m=String(e.title||"").match(/\bPO\s*(?:no\.?|#)?\s*:?\s*([\w\/.\-]*\d[\w\/.\-]*)/i);return m?m[1].toLowerCase():"";});
+  var onePo=pos.length>1&&!!no[0]&&no.every(function(n){return n===no[0];});
+  var out={};
+  pos.forEach(function(e,i){
+    var t=String(e.title||"").trim(),n=i+1;
+    if(onePo){out[e._id]=t;return;}
+    var th=n%100>10&&n%100<14?"th":["th","st","nd","rd"][n%10]||"th";
+    /* "addtional" is a common typo */
+    var what=/\badd?i?tion\w*|\bextra\s+work|\btambah/i.test(t)?"additional work":t&&t.length<=40&&!/\bP\.?O\b|purchase\s*order/i.test(t)?t:"";
+    out[e._id]=n+th+" PO"+(what?" ("+what+")":"");
+  });
+  return out;
+}
 /* when a PO's goods arrived or should arrive: a Delivery entry picked for that
    PO, else an "Estimated delivery: 21 Jan 2027" line in the PO's own details */
 function trkPoDelivery(e){
@@ -300,6 +317,7 @@ function trkPoDelivery(e){
 function trkPoListHtml(p){
   var L=trkPoList(p);
   if(L.length<2)return "";
+  var names=trkPoNames(L.map(function(x){return x.e;}));
   var money=function(v){
     var usd=(p.currency!=="USD"&&typeof fxUsdText==="function")?fxUsdText(v,p.currency):"";
     return "<b>"+v.toLocaleString()+" "+trkEsc(p.currency)+"</b>"+(usd?"<small>"+usd+"</small>":"");
@@ -310,7 +328,7 @@ function trkPoListHtml(p){
   return "<div class='trk-pos"+(hasDl?" has-dl":"")+"'><div class='trk-pos-h'><span>Purchase orders</span>"+(hasDl?"<span>Delivery</span>":"")+"<span>PO value</span><span>Received</span><span>Left to pay</span><span>Payment</span></div>"+
     L.map(function(x,i){
       var ps={"Not paid":"not","Partially paid":"partial","Fully paid":"paid"}[x.status];
-      return "<div class='trk-pos-r'><div class='trk-pos-n'><b>"+trkEsc(x.e.title||"Purchase order")+"</b><small>"+trkFmtDate(x.e.date)+"</small></div>"+(hasDl?dlCell(dl[i]):"")+
+      return "<div class='trk-pos-r'><div class='trk-pos-n' title='"+trkEsc(x.e.title)+"'><b>"+trkEsc(names[x.e._id])+"</b><small>"+trkFmtDate(x.e.date)+"</small></div>"+(hasDl?dlCell(dl[i]):"")+
         "<div data-l='PO value'>"+money(x.value)+"</div>"+
         "<div data-l='Received'>"+(x.paid?money(x.paid):"<span class='trk-tx-dim'>None yet</span>")+"</div>"+
         "<div data-l='Left to pay'>"+(x.left?money(x.left):"<span class='trk-tx-dim'>Nothing</span>")+"</div>"+
@@ -1368,6 +1386,8 @@ function trkRenderDetail(){
   var flag=trkFlag(p.country,18);
 
   var infoRow=function(label,html){return html?"<div class='trk-info'><div class='trk-info-label'>"+label+"</div><div class='trk-info-val'>"+html+"</div></div>":"";};
+  /* the money figures first, large, on a light strip; the rest as a list */
+  var money=infoRow("Estimated value",p.estValue!==null?trkValueHtml(p):"")+infoRow("Received",trkReceivedHtml(p))+infoRow("Left to pay",trkLeftHtml(p));
   var header=
     "<button class='trk-back' onclick='trkBack()'>&larr; All projects</button>"+
     "<div class='trk-detail-card trk-detail-simple'>"+
@@ -1375,6 +1395,7 @@ function trkRenderDetail(){
         "<div><div class='trk-detail-name'>"+trkDisplayName(p)+"</div><div class='trk-pn-st'>"+trkStatusLine(p)+"</div></div>"+
         "<button class='edit-btn' onclick='trkEditProject()'>Edit project</button>"+
       "</div>"+trkLowBtn(p)+
+      (money?"<div class='trk-money'>"+money+"</div>":"")+
       "<div class='trk-info-grid'>"+
         infoRow("Customer",(p.customer?flag+" "+trkEsc(p.customer):""))+
         infoRow("Country",trkEsc(p.country))+
@@ -1382,9 +1403,6 @@ function trkRenderDetail(){
         infoRow("Handling office",p.office?"<span class='trk-oftx trk-oftx-"+poOfficeSlug(p.office)+"'>"+trkEsc(p.office)+"</span>":"")+
         infoRow("Solution type",p.solution?"<span class='trk-pn-sol' style='color:"+trkSolutionColor(p.solution)+"'>"+trkEsc(p.solution)+"</span>":"")+
         infoRow("Products of interest",(p.products||[]).map(trkEsc).join(", "))+
-        infoRow("Estimated value",p.estValue!==null?trkValueHtml(p):"")+
-        infoRow("Received",trkReceivedHtml(p))+
-        infoRow("Left to pay",trkLeftHtml(p))+
         infoRow("Expected close",trkPeriodLabel(p))+
         infoRow("Next follow-up",trkActiveFollowup(p)?trkFmtDate(trkActiveFollowup(p)):"")+
         infoRow("Expenses",typeof poProjectExpensesHtml==="function"?poProjectExpensesHtml(p._id):"")+
@@ -2388,9 +2406,9 @@ function trkForPoSync(on,ty){
   if(!w||!s)return;
   var L=on&&TRK_PO_LINK?trkValuedPos(TRK_SEL):[],p=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
   w.style.display=L.length>1?"":"none";
-  var keep=s.dataset.want||"";
+  var keep=s.dataset.want||"",names=trkPoNames(L);
   s.innerHTML="<option value=''>"+(ty==="Payment received"?"Oldest unpaid PO first":"Not set")+"</option>"+L.map(function(e){
-    return "<option value='"+e._id+"'>"+trkEsc(e.title||"Purchase order")+" ("+Number(e.amount).toLocaleString()+" "+trkEsc((p&&p.currency)||"")+")</option>";}).join("");
+    return "<option value='"+e._id+"'>"+trkEsc(names[e._id])+" ("+Number(e.amount).toLocaleString()+" "+trkEsc((p&&p.currency)||"")+")</option>";}).join("");
   s.value=L.some(function(e){return e._id===keep;})?keep:"";
 }
 /* under the amount: the project's currency and what is left after the
