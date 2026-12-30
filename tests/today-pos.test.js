@@ -43,6 +43,13 @@ test("no invoice linked: the project stays one line", () => {
   assert.deepEqual(rows(load([...base, { type: "Invoice", date: "2026-12-15" }])), ["all/later/2027-01-14/200"]);
 });
 
+test("a project switched to Done is not money owed", () => {
+  const sb = load(base);
+  assert.equal(sb.tdMoneyOwed().length, 1);
+  sb.TRK_PROJECTS[0].done = true;
+  assert.equal(sb.tdMoneyOwed().length, 0);
+});
+
 test("delivered needs a delivery for each PO; an invoice keeps its PO when saved", () => {
   const D = { type: "Delivery", date: "2026-06-18" };
   const one = load([...base, D]), all = load([...base, D, D, D]);
