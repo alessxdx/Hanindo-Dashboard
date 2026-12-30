@@ -4443,5 +4443,4 @@ font[size="7"]{font-size:2em;line-height:1.3}
    (they stopped at 980px, leaving a wide empty strip on big screens) */
 .nt-page{max-width:none}
 .nt-bg .nt-text{max-width:none}
-.nt-bg .txt-tbl{width:100%}
 .nt-box .rich-ed,.nt-box textarea{min-height:64px}
