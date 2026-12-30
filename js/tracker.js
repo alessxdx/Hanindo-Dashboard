@@ -516,7 +516,7 @@ function trkFlag(country,size){
   return"";
 }
 
-/* ===== per-country card colors (left edge) =====
+/* ===== per-country colors (Customer Base boxes) =====
    Curated colors for the main markets — aligned with the office badge
    colors where country and office coincide — plus a stable hashed hue
    for any new country, so color coding needs no upkeep. */
@@ -532,6 +532,13 @@ var TRK_COUNTRY_COLORS={
   "Malaysia":"#4f46e5",     /* indigo */
   "Italy":"#16a34a"         /* green */
 };
+function trkCountryColor(country){
+  var c=String(country||"").trim();
+  if(!c)return "#667085";
+  if(TRK_COUNTRY_COLORS.hasOwnProperty(c))return TRK_COUNTRY_COLORS[c];
+  var h=0;for(var i=0;i<c.length;i++)h=(h*31+c.charCodeAt(i))%360;
+  return "hsl("+h+",55%,40%)";
+}
 
 /* ===== title date suffix =====
    Cards show "Name — 7 Sep 2026" using the project's earliest entry
