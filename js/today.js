@@ -46,23 +46,54 @@ function tdTerms(texts){
 /* won projects not fully paid, each with its invoice/due dates */
 function tdMoneyOwed(){
   var today=trkToday();
-  return TRK_PROJECTS.filter(function(p){return p.status==="Won"&&p.payment!=="Fully paid";}).map(function(p){
-    var ents=trkEntriesFor(p._id);
-    var inv=ents.filter(function(e){return e.type==="Invoice";}).sort(function(a,b){return b.date.localeCompare(a.date);})[0];
-    var po=ents.filter(function(e){return e.type==="Purchase order";}).sort(function(a,b){return a.date.localeCompare(b.date);})[0];
-    var terms=tdTerms([inv?(inv.title||"")+" "+fmtNoSize(inv.details):"",fmtNoSize(p.notes)]);
-    /* payments recorded with an amount reduce what is left */
-    var paid=ents.filter(function(e){return e.type==="Payment received"&&e.amount!==null&&e.amount!==undefined;})
-      .reduce(function(n,e){return n+Number(e.amount);},0);
-    var r={p:p,inv:inv?inv.date:"",po:po?po.date:"",terms:terms,total:p.estValue,paid:paid,cur:p.currency||"USD",partial:p.payment==="Partially paid"||paid>0};
-    r.amt=r.total===null?null:Math.max(0,r.total-paid);
-    r.usd=r.amt!==null&&typeof fxToUSD==="function"?fxToUSD(r.amt,r.cur):null;
-    if(!r.inv){r.state="noinv";return r;}
-    r.due=tdAddDays(r.inv,terms.days);
-    r.days=tdDays(today,r.due); /* negative = overdue by that many days */
-    r.state=r.days<0?"overdue":r.days<=TD_SOON?"soon":"later";
-    return r;
+  var out=[];
+  TRK_PROJECTS.filter(function(p){return p.status==="Won"&&p.payment!=="Fully paid";}).forEach(function(p){
+    var ents=trkEntriesFor(p._id),split=tdPoOwed(p,ents,today);
+    if(split){out=out.concat(split);return;}
+    out.push(tdOwedWhole(p,ents,today));
   });
+  return out;
+}
+/* a project with several POs whose invoices say which PO they are for (one PO
+   per store, say): one line per unpaid PO, so a PO that isn't invoiced yet
+   doesn't get the due date of another one's invoice. An invoice without a PO
+   counts for the oldest PO that has none. */
+function tdPoOwed(p,ents,today){
+  var invs=ents.filter(function(e){return e.type==="Invoice";});
+  if(!invs.some(function(e){return e.poId;}))return null;
+  var L=trkPoList(p);
+  if(L.length<2)return null;
+  var of={};
+  invs.slice().sort(function(a,b){return a.date.localeCompare(b.date);}).sort(function(a,b){return (a.poId?0:1)-(b.poId?0:1);}).forEach(function(e){
+    var x=L.find(function(y){return y.e._id===e.poId;})||L.find(function(y){return !of[y.e._id];})||L[0],k=x.e._id;
+    if(!of[k]||e.date>of[k].date)of[k]=e;
+  });
+  return L.filter(function(x){return x.left>0;}).map(function(x){
+    var inv=of[x.e._id];
+    return tdOwedState({p:p,poName:x.e.title||"Purchase order",inv:inv?inv.date:"",po:x.e.date||"",
+      terms:tdTerms([inv?(inv.title||"")+" "+fmtNoSize(inv.details):"",fmtNoSize(p.notes)]),
+      total:x.value,paid:x.paid,cur:p.currency||"USD",partial:x.paid>0},today);
+  });
+}
+function tdProjects(rows){var s={};rows.forEach(function(r){s[r.p._id]=1;});return Object.keys(s).length;}
+function tdOwedWhole(p,ents,today){
+  var inv=ents.filter(function(e){return e.type==="Invoice";}).sort(function(a,b){return b.date.localeCompare(a.date);})[0];
+  var po=ents.filter(function(e){return e.type==="Purchase order";}).sort(function(a,b){return a.date.localeCompare(b.date);})[0];
+  var terms=tdTerms([inv?(inv.title||"")+" "+fmtNoSize(inv.details):"",fmtNoSize(p.notes)]);
+  /* payments recorded with an amount reduce what is left */
+  var paid=ents.filter(function(e){return e.type==="Payment received"&&e.amount!==null&&e.amount!==undefined;})
+    .reduce(function(n,e){return n+Number(e.amount);},0);
+  var r={p:p,inv:inv?inv.date:"",po:po?po.date:"",terms:terms,total:p.estValue,paid:paid,cur:p.currency||"USD",partial:p.payment==="Partially paid"||paid>0};
+  return tdOwedState(r,today);
+}
+function tdOwedState(r,today){
+  r.amt=r.total===null?null:Math.max(0,r.total-r.paid);
+  r.usd=r.amt!==null&&typeof fxToUSD==="function"?fxToUSD(r.amt,r.cur):null;
+  if(!r.inv){r.state="noinv";return r;}
+  r.due=tdAddDays(r.inv,r.terms.days);
+  r.days=tdDays(today,r.due); /* negative = overdue by that many days */
+  r.state=r.days<0?"overdue":r.days<=TD_SOON?"soon":"later";
+  return r;
 }
 
 /* quotations with a "valid till" date, from the sales records and the
@@ -205,6 +236,7 @@ function renderToday(){
         "<span class='trk-tx trk-tx-dim'>Due "+trkFmtDate(r.due).replace(/ \d{4}$/,"")+"</span>";
     }
     if(r.partial)badge+=(badge?"<span class='trk-pn-dot'>&middot;</span>":"")+"<span class='trk-tx trk-tx-onhold'>"+(r.paid?"Paid "+tdEsc(r.paid.toLocaleString()):"Partly paid")+"</span>";
+    if(r.poName)sub="<b>"+tdEsc(r.poName)+"</b> &middot; "+sub;
     return tdRow({name:r.p.name,cust:r.p.customer,country:r.p.country,sub:sub,badge:badge,right:tdAmt(r),go:"tracker",sel:r.p._id});
   };
   var paySec=function(label,arr,cls){
@@ -213,9 +245,9 @@ function renderToday(){
   };
   /* per customer, largest first */
   var custTot={};
-  money.forEach(function(r){var k=r.p.customer||"—";(custTot[k]=custTot[k]||{n:0,usd:0,over:0,country:r.p.country});custTot[k].n++;custTot[k].usd+=r.usd||0;if(r.state==="overdue")custTot[k].over+=r.usd||0;});
+  money.forEach(function(r){var k=r.p.customer||"—";(custTot[k]=custTot[k]||{ids:{},usd:0,over:0,country:r.p.country});custTot[k].ids[r.p._id]=1;custTot[k].usd+=r.usd||0;if(r.state==="overdue")custTot[k].over+=r.usd||0;});
   var custHtml=Object.keys(custTot).sort(function(a,b){return custTot[b].usd-custTot[a].usd;}).map(function(k){
-    var c=custTot[k];
+    var c=custTot[k];c.n=Object.keys(c.ids).length;
     return "<button class='td-cust' onclick='"+tdAttr(tdGoAttr("custbase",typeof cbKey==="function"?cbKey(k):""))+"'>"+
       "<span>"+(c.country?trkFlag(c.country,14)+" ":"")+tdEsc(k)+" <span class='td-dim'>&middot; "+c.n+" project"+(c.n===1?"":"s")+"</span></span>"+
       "<span>"+(c.over?"<span class='td-over'>"+tdUSD(c.over)+" overdue</span> &middot; ":"")+"<b>"+(c.usd?tdUSD(c.usd):"&mdash;")+"</b></span></button>";
@@ -256,8 +288,8 @@ function renderToday(){
   if(st)st.innerHTML=
     "<div class='td-greet'>"+greet+" &middot; <b>"+tdEsc(dateStr)+"</b> &middot; "+gist+"</div>"+
     stat("blue","Follow up today",due.length,quiet.length?quiet.length+" more gone quiet":"planned follow-ups due")+
-    stat("red","Overdue payments",by.overdue.length?tdUSD(sumUSD(by.overdue)):"&mdash;",by.overdue.length+" project"+(by.overdue.length===1?"":"s")+" past due")+
-    stat("green","Money owed",money.length?tdUSD(sumUSD(money)):"&mdash;",money.length+" won project"+(money.length===1?"":"s")+" not fully paid")+
+    stat("red","Overdue payments",by.overdue.length?tdUSD(sumUSD(by.overdue)):"&mdash;",tdProjects(by.overdue)+" project"+(tdProjects(by.overdue)===1?"":"s")+" past due")+
+    stat("green","Money owed",money.length?tdUSD(sumUSD(money)):"&mdash;",tdProjects(money)+" won project"+(tdProjects(money)===1?"":"s")+" not fully paid")+
     stat("amber","Quotes expiring",quotes.filter(function(q){return q.days>=0;}).length,"in the next "+TD_QUOTE_WIN+" days");
 
   /* needs info: gaps that make the numbers above wrong */
@@ -267,7 +299,7 @@ function renderToday(){
     if(r.state==="noinv"&&r.po&&tdDays(r.po,today)>=TD_NOINV_DAYS)gaps.push({r:r,why:"PO "+trkFmtDate(r.po)+", "+tdDays(r.po,today)+" days ago, still no invoice on the timeline",fix:"add the Invoice entry"});
     if(r.state==="noinv"&&!r.po)gaps.push({r:r,why:"Won but no Purchase order or Invoice on the timeline",fix:"add the PO / invoice"});
   });
-  var gapRow=function(g){return tdRow({name:g.r.p.name,cust:g.r.p.customer,country:g.r.p.country,sub:g.why,badge:"<span class='trk-tx trk-tx-onhold'>"+g.fix.charAt(0).toUpperCase()+g.fix.slice(1)+"</span>",go:"tracker",sel:g.r.p._id});};
+  var gapRow=function(g){return tdRow({name:g.r.p.name,cust:g.r.p.customer,country:g.r.p.country,sub:(g.r.poName?"<b>"+tdEsc(g.r.poName)+"</b> &middot; ":"")+g.why,badge:"<span class='trk-tx trk-tx-onhold'>"+g.fix.charAt(0).toUpperCase()+g.fix.slice(1)+"</span>",go:"tracker",sel:g.r.p._id});};
 
   /* backup reminder */
   var bkDays=typeof bkDaysSince==="function"?bkDaysSince():null;
