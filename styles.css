@@ -2186,7 +2186,6 @@ table.pr-matrix,table.pr-rules,table.pr-hist{width:100%;border-collapse:collapse
 }
 
 /* ===== Model comparison: toolbar, price summary ===== */
-.cmp-bar .cmp-menu.cmp-off{opacity:.5}
 .cmp-bar .po-dd-menu{max-height:60vh;overflow-y:auto;min-width:300px}
 .cmp-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .cmp-stat{background:var(--bg-stat);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-width:0}
@@ -4304,7 +4303,7 @@ font[size="7"]{font-size:2em;line-height:1.3}
   .po-list.po-months tr.po-row:not(:has(.po-c-of)) td.po-c-date{grid-column:1/-1;text-align:left}
 }
 
-/* ===== Model Comparison list: one line per price, highest first ===== */
+/* ===== Model Comparison list: one line per price, highest in USD first ===== */
 .cmp-list th{position:sticky;top:0;background:var(--bg-stat);z-index:2;border-bottom:1px solid var(--border);padding:13px 10px}
 .cmp-list td{padding:12px 10px;vertical-align:middle;font-size:13px;border-bottom:1px solid var(--divider)}
 .cmp-list th:first-child,.cmp-list td:first-child{padding-left:20px}
@@ -4313,10 +4312,11 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .cmp-list .cmp-row:hover td{background:var(--bg-hover)}
 .cmp-list .cmp-row.open td{background:var(--accent-soft);border-bottom:0;color:var(--text-strong)}
 .cmp-list .cmp-row.open td:first-child,.cmp-list .cmp-detail td{box-shadow:inset 4px 0 0 var(--accent)}
-.cmp-list .cmp-c-usd{font-size:16px;font-weight:700;color:var(--text-strong);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmp-list .cmp-c-price{font-size:15px;font-weight:700;color:var(--text-strong);font-variant-numeric:tabular-nums}
+.cmp-list .cmp-usd{font-size:13px;font-weight:600;color:var(--text)}
 .cmp-c-cust>span{display:flex;align-items:center;gap:10px}
 .cmp-c-cust b{font-weight:600;color:var(--text-strong)}
-.cmp-c-terms,.cmp-c-date,.cmp-c-st,.cmp-c-orig,.cmp-c-margin{white-space:nowrap}
+.cmp-c-terms,.cmp-c-date,.cmp-c-st,.cmp-c-price,.cmp-c-margin{white-space:nowrap}
 /* a small mark before each status, a different shape per kind so it never relies on colour */
 .cmp-c-st .trk-tx{display:inline-flex;align-items:center;gap:8px;font-size:13px}
 .cmp-c-st .trk-tx::before{content:"";width:10px;height:10px;box-sizing:border-box;flex:none;border-radius:50%;background:currentColor}
@@ -4344,23 +4344,21 @@ font[size="7"]{font-size:2em;line-height:1.3}
 .cmp-d-notes li{padding:6px 0;overflow-wrap:anywhere}
 .cmp-d-notes b{font-weight:700;margin-right:4px}
 /* cards when the columns no longer fit beside the sidebar */
-@media (max-width:1330px){
+@media (max-width:1240px){
   .cmp-list,.cmp-list tbody{display:block}
   .cmp-list thead{display:none}
-  /* customer and USD price on top, then model, terms, and date with status */
+  /* customer and price on top, then model, terms, and date with status */
   .cmp-list .cmp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:13px 16px;border-bottom:1px solid var(--border)}
   .cmp-list .cmp-row td,.cmp-list .cmp-row td:first-child,.cmp-list .cmp-row td:last-child{padding:0;border:none}
   .cmp-list .cmp-row td,.cmp-list .cmp-row:hover td,.cmp-list .cmp-row.open td,.cmp-list .cmp-row.open td:first-child{background:none;box-shadow:none}
   .cmp-list .cmp-row.open{background:var(--accent-soft);border-bottom:0;box-shadow:inset 4px 0 0 var(--accent)}
   .cmp-row .cmp-c-cust{grid-column:1/3;grid-row:1}
-  .cmp-row .cmp-c-usd{grid-column:3;grid-row:1}
+  .cmp-row .cmp-c-price{grid-column:3;grid-row:1/3}
   .cmp-row .cmp-c-model{grid-column:1/3;grid-row:2}
-  .cmp-row .cmp-c-orig{grid-column:3;grid-row:2}
-  .cmp-row .cmp-same{display:none}
   .cmp-row .cmp-c-terms{grid-column:1/3;grid-row:3}
-  .cmp-row .cmp-c-margin{grid-column:3;grid-row:2} /* only USD prices have one, and those hide the original price */
+  .cmp-row .cmp-c-margin{grid-column:3;grid-row:4}
   .cmp-row .cmp-c-date{grid-column:1;grid-row:4}
-  .cmp-row .cmp-c-st{grid-column:2/4;grid-row:4}
+  .cmp-row .cmp-c-st{grid-column:2;grid-row:4}
   .cmp-row .cmp-c-terms:has(.trk-r-none),.cmp-row .cmp-c-margin:has(.trk-r-none){display:none}
   .cmp-row .cmp-c-margin{color:var(--text-muted)}
   .cmp-row .cmp-c-margin::before{content:"Margin "}
