@@ -42,14 +42,18 @@ function dbToTrkP(r){return{_id:r.id,name:r.name||"",customer:r.customer||"",cou
    the first. All columns come from supabase/setup.sql. */
 function trkPToDb(p){var r=trkPToDbBase(p);r.next_followup=p.nextFollowup||null;r.extra_contacts=(p.extraContacts&&p.extraContacts.length)?p.extraContacts:null;return r;}
 function trkPToDbBase(p){return{name:p.name,customer:p.customer||null,country:p.country||null,office:p.office||null,status:p.status,payment:p.payment||null,solution:p.solution||null,products:p.products||[],est_value:(p.estValue===null||isNaN(p.estValue))?null:p.estValue,currency:p.currency||"USD",expected_date:p.expectedDate||null,expected_period:p.expectedPeriod||null,contact_name:p.contactName||null,contact_position:p.contactPosition||null,contact_info:p.contactInfo||null,notes:p.notes||null};}
-function dbToTrkE(r){return{_id:r.id,projectId:r.project_id,date:r.entry_date||"",type:r.entry_type||"Note",title:r.title||"",details:r.details||"",attachments:Array.isArray(r.attachments)?r.attachments:[],amount:(r.amount===null||r.amount===undefined)?null:Number(r.amount),createdAt:r.created_at||""};}
+function dbToTrkE(r){return{_id:r.id,projectId:r.project_id,date:r.entry_date||"",type:r.entry_type||"Note",title:r.title||"",details:r.details||"",attachments:Array.isArray(r.attachments)?r.attachments:[],amount:(r.amount===null||r.amount===undefined)?null:Number(r.amount),poId:r.po_entry_id||"",createdAt:r.created_at||""};}
 /* amount received, shown next to a Payment received entry's type */
 function trkAmtTag(e){
   if(e.type!=="Payment received"||e.amount===null||e.amount===undefined)return "";
   var p=TRK_PROJECTS.find(function(x){return x._id===e.projectId;});
   return " <span class='trk-amt'>"+trkEsc(Number(e.amount).toLocaleString())+" "+trkEsc((p&&p.currency)||"")+"</span>";
 }
-function trkEToDb(e){return{project_id:e.projectId,entry_date:e.date||null,entry_type:e.type,title:e.title||null,details:e.details||null,attachments:e.attachments||[],amount:(e.type==="Payment received"&&e.amount!==null&&e.amount!==undefined&&!isNaN(e.amount))?e.amount:null};}
+var TRK_PO_LINK=false; /* tracker_entries.po_entry_id exists */
+function trkEToDb(e){var r={project_id:e.projectId,entry_date:e.date||null,entry_type:e.type,title:e.title||null,details:e.details||null,attachments:e.attachments||[],amount:((e.type==="Payment received"||e.type==="Purchase order")&&e.amount!==null&&e.amount!==undefined&&!isNaN(e.amount))?e.amount:null};
+  /* which PO a payment is for; left out until the column exists (setup.sql) */
+  if(TRK_PO_LINK)r.po_entry_id=e.type==="Payment received"&&e.poId?e.poId:null;
+  return r;}
 
 /* ===== helpers ===== */
 function trkEsc(s){return String(s===null||s===undefined?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
@@ -251,6 +255,54 @@ function trkLeftHtml(p){
   var usd=(p.currency!=="USD"&&typeof fxUsdText==="function")?fxUsdText(left,p.currency):"";
   return "<span class='trk-left'>"+left.toLocaleString()+" "+trkEsc(p.currency)+"</span>"+(usd?" <span class='trk-value-usd'>"+usd+"</span>":"")+
     "<div class='trk-value-usd'>"+Math.round(paid/p.estValue*100)+"% paid</div>";
+}
+/* ===== the project's POs, each with what has been paid of it =====
+   A Purchase order entry counts once it has a PO value, so a PO kept only
+   for reference (the end customer's PO to our partner) stays out. A payment
+   goes to the PO picked on it; without one it fills the oldest PO first. */
+function trkValuedPos(pid,exceptId){
+  return trkEntriesFor(pid).filter(function(e){return e.type==="Purchase order"&&e._id!==exceptId&&Number(e.amount)>0;}).reverse();
+}
+function trkPoList(p){
+  var L=trkValuedPos(p._id).map(function(e){return {e:e,value:Number(e.amount),paid:0};});
+  if(!L.length)return L;
+  var loose=0;
+  trkEntriesFor(p._id).forEach(function(e){
+    if(e.type!=="Payment received"||e.amount===null||e.amount===undefined)return;
+    var x=e.poId&&L.find(function(y){return y.e._id===e.poId;});
+    if(x)x.paid+=Number(e.amount);else loose+=Number(e.amount);
+  });
+  L.forEach(function(x){
+    var t=Math.min(loose,Math.max(0,x.value-x.paid));
+    x.paid+=t;loose-=t;
+  });
+  /* received more than all the POs together: keep it visible on the last one */
+  if(loose>0.005)L[L.length-1].paid+=loose;
+  L.forEach(function(x){
+    x.left=Math.max(0,x.value-x.paid);
+    x.status=p.payment==="Fully paid"||x.left<=0.005?"Fully paid":x.paid>0?"Partially paid":"Not paid";
+    if(x.status==="Fully paid")x.left=0;
+  });
+  return L;
+}
+/* shown under the money figures when the project has more than one PO */
+function trkPoListHtml(p){
+  var L=trkPoList(p);
+  if(L.length<2)return "";
+  var money=function(v){
+    var usd=(p.currency!=="USD"&&typeof fxUsdText==="function")?fxUsdText(v,p.currency):"";
+    return "<b>"+v.toLocaleString()+" "+trkEsc(p.currency)+"</b>"+(usd?"<small>"+usd+"</small>":"");
+  };
+  return "<div class='trk-pos'><div class='trk-pos-h'><span>Purchase orders</span><span>PO value</span><span>Received</span><span>Left to pay</span><span>Payment</span></div>"+
+    L.map(function(x){
+      var ps={"Not paid":"not","Partially paid":"partial","Fully paid":"paid"}[x.status];
+      return "<div class='trk-pos-r'><div class='trk-pos-n'><b>"+trkEsc(x.e.title||"Purchase order")+"</b><small>"+trkFmtDate(x.e.date)+"</small></div>"+
+        "<div data-l='PO value'>"+money(x.value)+"</div>"+
+        "<div data-l='Received'>"+(x.paid?money(x.paid):"<span class='trk-tx-dim'>None yet</span>")+"</div>"+
+        "<div data-l='Left to pay'>"+(x.left?money(x.left):"<span class='trk-tx-dim'>Nothing</span>")+"</div>"+
+        "<div data-l='Payment'><span class='trk-tx trk-pay-tx-"+ps+"'>"+x.status+"</span>"+
+          (x.status==="Partially paid"?"<small>"+Math.round(x.paid/x.value*100)+"% paid</small>":"")+"</div></div>";
+    }).join("")+"</div>";
 }
 /* Newest entry per project id, in one pass over the entries. Keeps the
    entry's created_at alongside its date so two entries on the same day
@@ -517,6 +569,7 @@ async function trkLoad(force){
   TRK_MISSING=false;
   TRK_PROJECTS=res[0].map(dbToTrkP);
   TRK_ENTRIES=res[1].map(dbToTrkE);
+  TRK_PO_LINK=res[1].some(function(r){return "po_entry_id" in r;});
   TRK_CUST_DEFAULTS=res[2]||[];
   cbSetShortNames(TRK_CUST_DEFAULTS);
   TRK_LOADED=true;
@@ -1061,6 +1114,7 @@ function trkPanelHtml(p,act){
     info("Value",p.estValue!==null?trkValueHtml(p):"")+
     info("Received",trkReceivedHtml(p))+
     info("Left to pay",trkLeftHtml(p))+
+    trkPoListHtml(p)+
     info("Expected close",trkPeriodLabel(p))+
     info("Next follow-up",trkActiveFollowup(p,act)?trkFmtDate(trkActiveFollowup(p,act)):"")+
     info("Expenses",typeof poProjectExpensesHtml==="function"?poProjectExpensesHtml(p._id):"")+
@@ -1323,7 +1377,7 @@ function trkRenderDetail(){
         infoRow(trkAllContacts(p).length>1?"Contacts":"Contact",trkAllContacts(p).map(function(c){return "<div class='trk-xc-show'>"+trkEsc(c.name)+
           (c.position?" <span class='trk-contact-pos'>&middot; "+trkEsc(c.position)+"</span>":"")+
           (c.info?" <span class='trk-value-usd'>"+trkEsc(c.info)+"</span>":"")+"</div>";}).join(""))+
-      "</div>"+
+      "</div>"+trkPoListHtml(p)+
       (p.notes?"<div class='trk-notes'><div class='trk-notes-label'>Project Description</div>"+trkLines(p.notes)+"</div>":"")+
     "</div>";
 
@@ -2255,6 +2309,7 @@ function trkOpenEntryModal(){
   document.getElementById("te-details").value="";
   document.getElementById("te-payment").value="Partially paid";
   document.getElementById("te-amount").value="";
+  document.getElementById("te-forpo").dataset.want="";
   trkSyncEntryPaymentVis();
   trkPrefillFollowup();
   var fi=document.getElementById("te-files");if(fi)fi.value="";
@@ -2306,9 +2361,23 @@ function trkFollowupIn(id,days){
 }
 /* the payment-level select only applies to Payment received entries */
 function trkSyncEntryPaymentVis(){
-  var on=document.getElementById("te-type").value==="Payment received";
-  ["te-payment-wrap","te-amount-wrap"].forEach(function(id){var w=document.getElementById(id);if(w)w.style.display=on?"":"none";});
-  if(on)trkAmountHint();
+  var ty=document.getElementById("te-type").value,on=ty==="Payment received",po=ty==="Purchase order";
+  var show=function(id,yes){var w=document.getElementById(id);if(w)w.style.display=yes?"":"none";};
+  show("te-payment-wrap",on);show("te-amount-wrap",on||po);
+  var lb=document.getElementById("te-amount-lbl");if(lb)lb.textContent=po?"PO value, incl. tax":"Amount received";
+  trkForPoSync(on);
+  if(on||po)trkAmountHint();
+}
+/* "For which PO": only for a payment on a project with several POs */
+function trkForPoSync(on){
+  var w=document.getElementById("te-forpo-wrap"),s=document.getElementById("te-forpo");
+  if(!w||!s)return;
+  var L=on&&TRK_PO_LINK?trkValuedPos(TRK_SEL):[],p=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
+  w.style.display=L.length>1?"":"none";
+  var keep=s.dataset.want||"";
+  s.innerHTML="<option value=''>Oldest unpaid PO first</option>"+L.map(function(e){
+    return "<option value='"+e._id+"'>"+trkEsc(e.title||"Purchase order")+" ("+Number(e.amount).toLocaleString()+" "+trkEsc((p&&p.currency)||"")+")</option>";}).join("");
+  s.value=L.some(function(e){return e._id===keep;})?keep:"";
 }
 /* under the amount: the project's currency and what is left after the
    payments already recorded (and this one) */
@@ -2317,6 +2386,10 @@ function trkAmountHint(){
   var cur=document.getElementById("te-amount-cur"),hint=document.getElementById("te-amount-hint");
   if(!cur||!hint)return;
   cur.textContent=(p&&p.currency)||"";
+  if(document.getElementById("te-type").value==="Purchase order"){
+    hint.textContent="With two or more POs, the project lists each one with its payment status. Leave empty for a PO that isn't paid to us.";
+    return;
+  }
   if(!p||p.estValue===null){hint.textContent="";return;}
   var editId=document.getElementById("modal-trk-entry").getAttribute("data-edit-id");
   var paid=trkEntriesFor(p._id).filter(function(e){return e.type==="Payment received"&&e._id!==editId&&e.amount!==null&&e.amount!==undefined;})
@@ -2339,6 +2412,7 @@ function trkEditEntry(ev,id){
   document.getElementById("te-date").value=e.date?String(e.date).slice(0,10):"";
   document.getElementById("te-type").value=e.type;
   document.getElementById("te-amount").value=e.amount===null||e.amount===undefined?"":e.amount;
+  document.getElementById("te-forpo").dataset.want=e.poId||"";
   trkSyncEntryPaymentVis();
   trkPrefillFollowup();
   document.getElementById("te-title").value=e.title;
@@ -2372,7 +2446,8 @@ async function trkSaveEntry(){
     title:title,
     details:details,
     attachments:TRK_ATT.map(function(a){return{name:a.name,url:a.url};}),
-    amount:(function(){var v=document.getElementById("te-amount").value;return v===""?null:parseFloat(v);})()
+    amount:(function(){var v=document.getElementById("te-amount").value;return v===""?null:parseFloat(v);})(),
+    poId:document.getElementById("te-type").value==="Payment received"?document.getElementById("te-forpo").value:""
   };
   var m=document.getElementById("modal-trk-entry");
   var editId=m.getAttribute("data-edit-id");
