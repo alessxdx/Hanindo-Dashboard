@@ -51,8 +51,8 @@ function trkAmtTag(e){
 }
 var TRK_PO_LINK=false; /* tracker_entries.po_entry_id exists */
 function trkEToDb(e){var r={project_id:e.projectId,entry_date:e.date||null,entry_type:e.type,title:e.title||null,details:e.details||null,attachments:e.attachments||[],amount:((e.type==="Payment received"||e.type==="Purchase order")&&e.amount!==null&&e.amount!==undefined&&!isNaN(e.amount))?e.amount:null};
-  /* which PO a payment is for; left out until the column exists (setup.sql) */
-  if(TRK_PO_LINK)r.po_entry_id=e.type==="Payment received"&&e.poId?e.poId:null;
+  /* which PO a payment or invoice is for; left out until the column exists (setup.sql) */
+  if(TRK_PO_LINK)r.po_entry_id=(e.type==="Payment received"||e.type==="Invoice")&&e.poId?e.poId:null;
   return r;}
 
 /* ===== helpers ===== */
@@ -180,9 +180,12 @@ function trkPaymentBadge(p){
   return " <span class='trk-badge trk-pay-"+slug+"'>"+trkEsc(pay)+"</span>"+
     (trkIsDelivered(p)?" <span class='trk-badge trk-delivered'>&#128666; Delivered</span>":"");
 }
-/* Delivered = the timeline has a "Delivery" entry (deleting it undoes it). */
+/* Delivered = the timeline has a "Delivery" entry (deleting it undoes it).
+   A project with several POs needs one for each. */
 function trkIsDelivered(p){
-  return !!p._id&&TRK_ENTRIES.some(function(e){return e.projectId===p._id&&e.type==="Delivery";});
+  if(!p._id)return false;
+  var n=TRK_ENTRIES.filter(function(e){return e.projectId===p._id&&e.type==="Delivery";}).length;
+  return n>0&&n>=trkValuedPos(p._id).length;
 }
 /* Done = nothing left to do. Set by hand with the Done switch (done column). */
 function trkIsDone(p){return !!(p&&p.done);}
@@ -2365,17 +2368,17 @@ function trkSyncEntryPaymentVis(){
   var show=function(id,yes){var w=document.getElementById(id);if(w)w.style.display=yes?"":"none";};
   show("te-payment-wrap",on);show("te-amount-wrap",on||po);
   var lb=document.getElementById("te-amount-lbl");if(lb)lb.textContent=po?"PO value, incl. tax":"Amount received";
-  trkForPoSync(on);
+  trkForPoSync(on||ty==="Invoice",ty);
   if(on||po)trkAmountHint();
 }
-/* "For which PO": only for a payment on a project with several POs */
-function trkForPoSync(on){
+/* "For which PO": only for a payment or invoice on a project with several POs */
+function trkForPoSync(on,ty){
   var w=document.getElementById("te-forpo-wrap"),s=document.getElementById("te-forpo");
   if(!w||!s)return;
   var L=on&&TRK_PO_LINK?trkValuedPos(TRK_SEL):[],p=TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});
   w.style.display=L.length>1?"":"none";
   var keep=s.dataset.want||"";
-  s.innerHTML="<option value=''>Oldest unpaid PO first</option>"+L.map(function(e){
+  s.innerHTML="<option value=''>"+(ty==="Invoice"?"Not set":"Oldest unpaid PO first")+"</option>"+L.map(function(e){
     return "<option value='"+e._id+"'>"+trkEsc(e.title||"Purchase order")+" ("+Number(e.amount).toLocaleString()+" "+trkEsc((p&&p.currency)||"")+")</option>";}).join("");
   s.value=L.some(function(e){return e._id===keep;})?keep:"";
 }
@@ -2447,7 +2450,7 @@ async function trkSaveEntry(){
     details:details,
     attachments:TRK_ATT.map(function(a){return{name:a.name,url:a.url};}),
     amount:(function(){var v=document.getElementById("te-amount").value;return v===""?null:parseFloat(v);})(),
-    poId:document.getElementById("te-type").value==="Payment received"?document.getElementById("te-forpo").value:""
+    poId:/^(Payment received|Invoice)$/.test(document.getElementById("te-type").value)?document.getElementById("te-forpo").value:""
   };
   var m=document.getElementById("modal-trk-entry");
   var editId=m.getAttribute("data-edit-id");
