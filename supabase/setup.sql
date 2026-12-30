@@ -64,7 +64,7 @@ create table if not exists public.tracker_entries (
   attachments jsonb                        -- [{name,url}]
 );
 alter table public.tracker_entries
-  add column if not exists amount numeric; -- only on Payment received entries, in the project's currency
+  add column if not exists amount numeric; -- Payment received: what came in; Purchase order: the PO's value (project's currency)
 
 
 -- 2. Purchase Orders (and Fire fighting expense sheets) ----------------
@@ -209,6 +209,14 @@ alter table public.customer_defaults enable row level security;
 drop policy if exists signed_in_all on public.customer_defaults;
 create policy signed_in_all on public.customer_defaults
   for all to authenticated using (true) with check (true);
+notify pgrst, 'reload schema';
+
+
+-- 10. Which PO a payment is for ----------------------------------------
+-- On Payment received entries of a project with several POs; null = oldest
+-- unpaid PO first. Deleting the PO entry keeps the payment.
+alter table public.tracker_entries
+  add column if not exists po_entry_id uuid references public.tracker_entries(id) on delete set null;
 notify pgrst, 'reload schema';
 
 

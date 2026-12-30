@@ -717,9 +717,9 @@ async function poReadPdf(file){
    ============================================================ */
 var TRK_PO=null,TRK_PO_TOKEN=0;
 var TRK_PO_CURS=["USD","SGD","RMB","IDR","EUR"];
-var TRK_PO_AUTO={title:"",details:"",date:""};
+var TRK_PO_AUTO={title:"",details:"",date:"",amount:""};
 function trkPoReset(){
-  TRK_PO=null;TRK_PO_TOKEN++;TRK_PO_AUTO={title:"",details:"",date:""};
+  TRK_PO=null;TRK_PO_TOKEN++;TRK_PO_AUTO={title:"",details:"",date:"",amount:""};
   var b=document.getElementById("te-po");if(b){b.innerHTML="";b.style.display="none";}
 }
 function trkPoProj(){return TRK_PROJECTS.find(function(x){return x._id===TRK_SEL;});}
@@ -809,6 +809,22 @@ function trkPoSummary(r){
   if(r.contact)L.push("Contact: "+[r.contact.name,r.contact.email,r.contact.phone].filter(Boolean).join(" · "));
   return L.join("\n");
 }
+/* the project's other POs, when this PDF is a further PO on a project that
+   already has a value: its amount is then added, not put in its place */
+function trkPoOthers(p,r){
+  if(!p||p.estValue===null||r.isQuote||r.isInvoice||p.currency!==(r.currency||""))return [];
+  var m=document.getElementById("modal-trk-entry"),id=m?m.getAttribute("data-edit-id"):"";
+  return trkEntriesFor(p._id).filter(function(e){return e.type==="Purchase order"&&e._id!==id;});
+}
+/* the PO's own value on the update: the total, or before tax when picked */
+function trkPoAmount(){
+  var a=document.getElementById("te-amount"),ty=document.getElementById("te-type"),p=trkPoProj();
+  if(!a||!ty||ty.value!=="Purchase order"||!TRK_PO)return;
+  if(a.value&&a.value!==TRK_PO_AUTO.amount)return;
+  var r=TRK_PO.res,pk=document.getElementById("te-po-valpick"),v="";
+  if(r.total&&(!p||p.estValue===null||p.currency===r.currency))v=pk&&pk.value==="before"?r.beforeTax:p&&trkPoTaxOn(p,r,r.currency)?p.estValue:r.total;
+  a.value=TRK_PO_AUTO.amount=v===""?"":String(v);
+}
 /* only empty fields (or ones this filled before) are filled */
 function trkPoFill(r){
   var ty=document.getElementById("te-type");
@@ -878,8 +894,12 @@ function trkPoShow(){
     else{
       var opts="<option value='total'>"+trkEsc(trkPoMoney(r.total,cur))+" (total)</option>"+
         (r.beforeTax?"<option value='before'>"+trkEsc(trkPoMoney(r.beforeTax,cur))+" (before tax)</option>":"");
-      acts+="<label class='te-po-chk'><input type='checkbox' id='te-po-val' checked> <span>Set the project value to "+
-        (r.beforeTax?"<select id='te-po-valpick'>"+opts+"</select>":"<b>"+trkEsc(trkPoMoney(r.total,cur))+"</b>")+
+      var more=trkPoOthers(p,r).length>0,ed=document.getElementById("modal-trk-entry");
+      /* read again on a saved PO: its value may be counted already, so nothing is ticked */
+      var saved=more&&ed&&ed.getAttribute("data-edit-id");
+      acts+="<label class='te-po-chk'><input type='checkbox' id='te-po-val'"+(saved?"":" checked")+"> <span>"+
+        (more?"<select id='te-po-valhow'><option value='add'>Add to the project value</option><option value='set'>Replace the project value with</option></select> ":"Set the project value to ")+
+        (r.beforeTax?"<select id='te-po-valpick' onchange='trkPoAmount()'>"+opts+"</select>":"<b>"+trkEsc(trkPoMoney(r.total,cur))+"</b>")+
         " <span class='te-po-sub'>(now "+(p.estValue!==null?trkEsc(trkPoMoney(p.estValue,p.currency)):"empty")+")</span></span></label>";
     }
   }
@@ -890,6 +910,7 @@ function trkPoShow(){
   h+=acts?"<div class='te-po-acts'>"+acts+"</div>":"";
   h+="<div class='te-po-sub te-po-foot'>The type, title and details were filled in from the PDF. Check them before saving; nothing changes until you save.</div>";
   box.innerHTML=h;box.style.display="";
+  trkPoAmount();
 }
 /* the project value is the PO total plus tax (IDR with 11% PPN, SGD with 9% GST...):
    the name and rate when it is, else "" */
@@ -919,10 +940,11 @@ async function trkPoApply(projId){
   var r=TRK_PO.res,p=TRK_PROJECTS.find(function(x){return x._id===projId;});
   TRK_PO=null;
   if(!p)return;
-  var body={},vEl=document.getElementById("te-po-val"),cEl=document.getElementById("te-po-con");
+  var body={},how=document.getElementById("te-po-valhow"),vEl=document.getElementById("te-po-val"),cEl=document.getElementById("te-po-con");
   if(vEl&&vEl.checked){
     var pk=document.getElementById("te-po-valpick");
     body.est_value=pk&&pk.value==="before"?r.beforeTax:r.total;
+    if(how&&how.value==="add")body.est_value=Math.round((p.estValue+body.est_value)*100)/100;
     body.currency=r.currency;
   }
   var newXc=null;
