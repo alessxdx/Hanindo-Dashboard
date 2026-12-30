@@ -19,6 +19,7 @@ function load(entries, project) {
   sb.localStorage = { getItem: () => null, setItem() {} };
   sb.location = { hash: "" };
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "js", "tracker.js"), "utf8"), sb);
+  sb.fmtNoSize = (t) => String(t || ""); /* lives in render.js */
   sb.TRK_PROJECTS = [p];
   sb.TRK_SEL = "p1";
   sb.TRK_ENTRIES = entries.map((e, i) => ({ _id: "e" + i, projectId: "p1", title: "", poId: "", amount: null, createdAt: "", ...e }));
@@ -49,6 +50,18 @@ test("one valued PO shows no list; a fully paid project shows every PO paid", ()
   assert.equal(one.sb.trkPoListHtml(one.p), "");
   const all = load([PO("2026-10-28", 1000), PO("2026-12-30", 100), PAY("2027-01-20", 1078)], { payment: "Fully paid" });
   assert.deepEqual([...rows(all.sb, all.p)], ["1000/1000/0/Fully paid", "100/78/0/Fully paid"]);
+});
+
+test("delivery: a linked Delivery entry, else the estimate in the PO's details", () => {
+  const { sb, p } = load([PO("2025-11-12", 100), { ...PO("2025-11-12", 100), details: "2 balancers\nEstimated delivery: Jan 2027" }, PO("2025-11-12", 100),
+    { type: "Delivery", date: "2026-06-18", poId: "e0" }]);
+  const h = sb.trkPoListHtml(p);
+  assert.match(h, /has-dl.*<span>Delivery<\/span>/);
+  assert.match(h, /Delivered<\/span><small class='trk-pos-dl'>18 Jun 2026/);
+  assert.match(h, /Estimated<\/span><small class='trk-pos-dl'>Jan 2027/);
+  assert.match(h, /No date yet/);
+  const none = load([PO("2026-10-28", 1000), PO("2026-12-30", 100)]);
+  assert.doesNotMatch(none.sb.trkPoListHtml(none.p), /Delivery/);
 });
 
 test("po_entry_id is only written once the column exists", () => {
